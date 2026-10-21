@@ -1,0 +1,16 @@
+export interface Source { title:string; authors?:string|null; year?:number|null; url?:string|null; doi?:string|null; location:string; excerpt?:string|null; verification:'supplied-unverified'|'locally-verified' }
+export interface Evidence { sources:Source[]; originalDefinition:string; originalMeasurement:string; adaptation:string; limitations:string; examplesAuthorCreated:boolean; localVerification:'pending'|'verified'|'not-applicable'; behavioralValidation:'not-validated'|'pilot-reviewed' }
+export interface Option { key:string; label:string; promptText?:string|null; runtime?:{targetDelayMs:number}|null }
+export interface Module { id:string; name:string; definition:string; scope:string; exclusions:string; applicability:string; kind:'prompt'|'runtime'; enabled:boolean; order:number; options:Option[]; selectedOption:string; revision:number; evidence:Evidence }
+export interface Scenario { promptVersion?:2|null; privateCustomerBackground?:string|null; id:string; name:string; customerBrief:string; facts:string; policies:string; requiredInformation:string; permittedAssistance:string; researcherChecklist:string }
+export interface Configuration { schemaVersion:1; id:string; name:string; revision:number; basePrompt:string; scenario:Scenario; modules:Module[] }
+export interface Compilation { prompt:string; sections:{id:string;label:string;text:string}[]; runtime:{targetDelayMs:number}; fingerprint:string; warnings:string[] }
+export interface Timing { targetDelayMs:number; modelLatencyMs:number; actualVisibleLatencyMs:number; submittedAt:string; displayedAt:string; visibilityAtSubmit:string; visibilityAtDisplay:string; backgrounded:boolean }
+export interface ChatMessage { id:string; role:'user'|'assistant'; content:string; status:'complete'|'failed'|'cancelled'|'pending'; requestId?:string; actualModel?:string|null; error?:string; timing?:Timing }
+export interface Conversation { id:string; title:string; createdAt:string; configuration:Configuration; compilation:Compilation; requestedModel:string|null; messages:ChatMessage[] }
+export interface ExportBundle { schemaVersion:1; configurations:Configuration[]; conversations:Conversation[] }
+export interface SavedState extends ExportBundle { draft:Configuration; activeId:string|null }
+export interface Health { status:'ok'; configured:boolean; apiKeyPresent:boolean; requestedModel:string|null; providerVerified:false }
+export interface Defaults { configuration:Configuration; scenarios:Scenario[] }
+export interface ChatRequest { configuration:Configuration; history:{role:'user'|'assistant';content:string}[]; message:string; sessionId:string; requestId:string; requestedModel:string|null; fingerprint:string }
+export interface ChatResponse { text:string; actualModel:string|null; fingerprint:string; modelLatencyMs:number; sessionId:string; requestId:string }

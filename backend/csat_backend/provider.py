@@ -1,0 +1,61 @@
+"""Replaceable provider boundary. This module never logs prompts or credentials."""
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from openai import APITimeoutError, AsyncOpenAI
+
+from .models import HistoryMessage
+from .settings import Settings
+
+
+@dataclass(frozen=True)
+class ProviderResult:
+    text: str
+    actual_model: str | None
+
+
+class ProviderFailure(Exception):
+    pass
+
+
+class ProviderTimeout(Exception):
+    pass
+
+
+class ModelProvider(Protocol):
+    async def generate(
+        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str
+    ) -> ProviderResult: ...
+
+
+class OpenAIResponsesAdapter:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
+    async def generate(
+        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str
+    ) -> ProviderResult:
+        inputs = [{"role": item.role, "content": item.content} for item in history]
+        inputs.append({"role": "user", "content": message})
+        try:
+            async with AsyncOpenAI(
+                api_key=self.settings.api_key,
+                max_retries=0,
+                timeout=self.settings.timeout_seconds,
+            ) as client:
+                response = await client.responses.create(
+                    model=model,
+                    instructions=instructions,
+                    input=inputs,
+                    store=False,
+                    stream=False,
+                    truncation="disabled",
+                    max_output_tokens=self.settings.max_output_tokens,
+                )
+        except APITimeoutError:
+            raise ProviderTimeout() from None
+
+        if response.status != "completed" or not response.output_text or not response.output_text.strip():
+            raise ProviderFailure()
+        return ProviderResult(text=response.output_text, actual_model=response.model or None)

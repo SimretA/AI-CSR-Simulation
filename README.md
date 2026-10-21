@@ -1,0 +1,144 @@
+# AI CSR Simulation
+
+A local customer-service prompt playground with a monochrome React interface and a FastAPI backend. You play the human customer; the AI plays the CSR. **Flight cancellation is the only built-in scenario.** Enable stackable modules, choose their conditions, inspect the compiled prompt, and chat in a frozen conversation. There is no evaluation or scoring functionality.
+
+Each teammate runs both services locally and supplies their own **server-side API credentials**. GitHub hosts the code; it does not automatically host the running FastAPI application.
+
+## Requirements
+
+The setup and launcher scripts target **Windows with Windows PowerShell 5.1**. Install Git, Python **3.11 or newer**, Node.js **22.11 or newer in the 22.x line** (includes npm), and `uv`. Use the checked-in lockfiles; broader Python/Node combinations, macOS/Linux launchers, and cloud deployment have not been verified. The verification record lists the exact tested versions. Microsoft Edge is needed only for browser smoke tests.
+
+If Python is not already installed, `uv python install 3.13` installs a compatible interpreter. Obtain uv from [its installation guide](https://docs.astral.sh/uv/getting-started/installation/). This project does not require a database or Docker.
+
+## Clone and set up
+
+Run in Windows PowerShell from the directory where you want the project:
+
+```powershell
+git clone https://github.com/SimretA/AI-CSR-Simulation.git
+Set-Location AI-CSR-Simulation
+powershell -NoProfile -File .\scripts\Setup.ps1
+```
+
+Setup runs `uv sync --frozen` in `backend` and `npm.cmd ci` in `frontend`, creating `backend/.venv` and `frontend/node_modules`. It also copies the sanitized `backend/.env.example` to `backend/.env` **only if that file does not already exist**. The equivalent explicit copy is:
+
+```powershell
+if (-not (Test-Path backend\.env)) {
+    Copy-Item backend\.env.example backend\.env
+}
+notepad backend\.env
+```
+
+Set these values locally, without committing the file:
+
+```dotenv
+OPENAI_API_KEY=your-own-api-key
+OPENAI_MODEL=your-accessible-model-id
+```
+
+Use an exact model identifier accessible to your account that supports the adapter's Responses API request. No model is preselected or verified by this repository. Credentials belong only in `backend/.env`, never in frontend variables, prompts, or exported JSON. Explicit process environment variables override this file. The root `.env.example` is reference-only.
+
+Blank values allow configuration editing and prompt preview; chat requires both settings. Starting the app and checking health make no model calls. Sending or explicitly retrying a chat message can incur API charges. Configuration status shows whether values are present, not whether authentication or model access works.
+
+## Start, stop, and shortcuts
+
+From the repository root:
+
+```powershell
+powershell -NoProfile -File .\scripts\Start.ps1 -OpenBrowser
+```
+
+The launcher waits for both services and the API proxy, prints their URLs, and opens the frontend. Defaults are:
+
+- Frontend: <http://127.0.0.1:5173>
+- Backend health: <http://127.0.0.1:8000/api/health>
+- API schema: <http://127.0.0.1:8000/docs>
+
+It reuses verified services from this clone, remembers ports, and selects free alternatives when starting a fresh pair. **Use the printed URLs** if defaults are occupied. Runtime records and logs stay in ignored `.run/launchers/`.
+
+To stop, including after closing the launcher window:
+
+```powershell
+powershell -NoProfile -File .\scripts\Stop.ps1
+```
+
+Stop checks process identity and the project path. Repeated Start/Stop is supported. Stop before rerunning Setup or changing backend settings; restart afterward. To request different ports for a fresh launch:
+
+```powershell
+powershell -NoProfile -File .\scripts\Start.ps1 -BackendPort 8010 -FrontendPort 5180 -OpenBrowser
+```
+
+Generate shortcuts on **each new Windows machine**, from that clone:
+
+```powershell
+powershell -NoProfile -File .\scripts\Create-Shortcuts.ps1
+```
+
+This creates **Start CSAT.lnk** and **Stop CSAT.lnk** inside the project folder. Double-click them to run the same launchers. Regenerate after moving the folder. Generated shortcuts contain local paths and are ignored by Git; do not distribute them. Scripts and shortcuts do not change execution policy or security settings.
+
+## Use the application
+
+1. Select modules with their enable switches, then select conditions.
+2. Use **View Prompt** to inspect Draft preview and, once created, Active session.
+3. Choose **New conversation**, then chat as the customer.
+
+All built-in modules start disabled. Disabled means no explicit instruction for that dimension, not Low or a validated neutral condition. Controls cover I/We self-reference, competence language, emotional language, small talk, and response delay. Module editing supports custom conditions and ordering.
+
+**Changes apply only to new conversations.** Each conversation freezes its configuration, compiled prompt, runtime settings, and requested model. After changing `OPENAI_MODEL`, restart the backend and create a new conversation.
+
+If an older scenario or definition appears, use **Menu > Load updated defaults**, then **New conversation**. This saves a copy of the current draft first; saved conversations remain unchanged. Refreshing the page alone does not replace browser-saved drafts.
+
+Current **competence language** varies explicit wording about competence, actions, and task progress. High makes these explicit; Low uses plainer wording with less narration. Both must provide equally complete, accurate, helpful assistance using the same facts, options, permissions, and consent rules. Low must not withhold solutions or deliberately fail. This is a provisional, unvalidated contrast.
+
+## Data and limitations
+
+Drafts, configurations, and conversations are stored in **this browser's local storage**, separated by origin (host and port). They do not sync through GitHub or across teammates/devices. Clearing site data, private browsing, or changing ports can make saved work unavailable. Use **Menu > Export all data** to save conversations and configurations as JSON; **Export configurations** excludes conversations. Use **Import JSON** to validate and add saved data. Export before clearing storage or moving to a different origin.
+
+Exports contain messages, frozen prompts, configuration/evidence, model IDs, and timing metadata. They do not include backend API credentials. Keep exports out of Git. Sending chat transmits the conversation history and compiled instructions to the model provider. The adapter requests `store=False`; this is not a guarantee about all provider retention. Use fictional customer data.
+
+There is no real airline integration, reservation engine, authentication, shared database, or participant assignment. Rebooking confirmations are simulated and depend on prompt adherence. Modules and their independence are not behaviorally validated. Response speed buffers a completed reply until the selected delay has elapsed; model/network latency and background tabs can exceed it. The launcher uses local Vite development mode; the production build alone does not deploy or host the backend.
+
+## Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| `uv` or `npm.cmd` missing | Install the required software, reopen PowerShell so PATH refreshes, then rerun Setup. |
+| Python version error | Install Python 3.11+ (tested: 3.13) and rerun Setup. Do not regenerate lockfiles just to install. |
+| Setup cannot replace `esbuild.exe` | Stop this clone's services and tests before rerunning Setup. |
+| Missing key/model or chat unavailable | Edit `backend/.env`, Stop, Start, then **Menu > Check configuration**. Check for process environment overrides. |
+| Provider failure / HTTP 502 | Check key validity, account/model access, and provider availability. Presence checks do not authenticate; retries may cost money. |
+| Timeout / HTTP 504 | Check connectivity; `OPENAI_TIMEOUT_SECONDS` accepts 1–120 (default 45). `OPENAI_MAX_OUTPUT_TOKENS` accepts 16–8192 (default 2048). Invalid values prevent backend startup. |
+| Model mismatch / HTTP 409 | Start a new conversation after changing the backend model. |
+| Backend unreachable / proxy error | Read the launcher error and `.run/launchers/` logs; use the printed health URL. Stop and Start this clone to restore matching services. |
+| Port occupied | Use the selected URLs, or Stop and request other ports. A changed frontend port has separate browser storage. |
+| Script blocked by machine policy | Follow your organization's approved software process; do not bypass policy or disable security tools. |
+| Storage warning | Export while the page is still open; in-memory work may be lost on close. |
+
+## Verification and sources
+
+From the root, after Setup:
+
+```powershell
+Push-Location backend
+.\.venv\Scripts\python.exe -m pytest -q
+Pop-Location
+Push-Location frontend
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+Pop-Location
+powershell -NoProfile -File .\scripts\Test-Services.ps1
+powershell -NoProfile -File .\scripts\Test-Readiness.ps1
+```
+
+Build output is `frontend/dist`. Tests mock provider calls. The optional `Test-ServiceLifecycle.ps1` starts and stops this clone; run it only when you are ready for its services to stop. With services running and Microsoft Edge installed:
+
+```powershell
+$env:CSAT_BROWSER_URL = 'http://127.0.0.1:5173' # use your printed URL
+node .\scripts\browser-smoke.mjs
+node .\scripts\configuration-smoke.mjs
+```
+
+Browser checks use fresh contexts and intercept chat requests; screenshots/test exports stay in ignored `.run/`. See [verification results](docs/verification.md).
+
+The flight scenario adapts [VC-CSR-training's flight cancellation source at revision d61daa8](https://github.com/cmu-teleperformance-research/VC-CSR-training/blob/d61daa878ec4fc5cacf5c05986ef819e1ea777b2/backend/prompts/scenarios/flight_cancellation.txt) for a human customer and AI CSR. Policies are fictional, not statements of current airline rules. [Design decisions](docs/design-decisions.md) explain the adaptation and snapshot compatibility. [Module evidence](docs/module-evidence.md) retains academic citations and limitations; supplied PDFs and private research documents are not distributed. See also the [API contract](docs/api-contract.md) and [optional manual observations](docs/manual-behavior-check.md).

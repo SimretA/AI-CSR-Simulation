@@ -147,3 +147,60 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Application-specific exclusions
+# Credentials and local runtime files
+.env
+.env.*
+!.env.example
+backend/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+.run/
+*.log
+.DS_Store
+
+backend/.uv-cache/
+frontend/.npm-cache/
+*.tsbuildinfo
+
+# Local incident material and researcher exports (retain on disk)
+backups/
+**/incident-backups/
+exports/
+local-exports/
+**/csat-all-data*.json
+**/csat-configurations*.json
+**/*conversation-export*.json
+**/browser-test-export*.json
+# Dependencies and credential containers, wherever placed
+**/node_modules/
+**/.venv/
+credentials/
+**/credentials.json
+**/credentials.*.json
+*.pem
+*.key
+*.p12
+*.pfx
+.aws/
+.codex/
+
+# Private source materials and generated machine-local shortcuts
+references/
+*.pdf
+*.lnk
+*.url
+**/incidents/
+**/*incident*.log
+**/venv/
+**/.uv-cache/
+**/.npm-cache/
+*.bak
+*.backup
