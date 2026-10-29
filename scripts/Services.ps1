@@ -82,7 +82,9 @@ function Find-FreePort([int]$Start, [int]$Exclude = 0) {
 }
 function Get-CsatListenerOwners([int]$Port) {
     try {
-        @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique)
+        # Both launchers bind and probe this exact IPv4 loopback address.
+        # A separate wildcard/other-address listener on the same port is not its owner.
+        @(Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort $Port -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique)
     } catch {
         # CIM treats an empty filtered result as an error. Only that case is absence.
         if ($_.FullyQualifiedErrorId -match '^CmdletizationQuery_NotFound(?:,|$)' -and
