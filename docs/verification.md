@@ -1,6 +1,14 @@
 # Verification record
 
-## 2026-10-29 CSAT feature branch
+## Experiment alignment revision (2026-10-29)
+
+- Read only nonsecret model/output/timeout fields from the original application's `.env`: gpt-5.6-terra / 2048 / 45. No shell overrides found. The persistent checkout has no `.env`; the original recorded backend health endpoint was unreachable, so runtime settings are not claimed verified.
+- Added regression tests that first failed on mismatched request settings and missing outcome/budget fields. All 48 experiment requests now match the actual application adapter's SDK payload under the intended demo profile, using only a fixture SDK client. Tests also verify unrevealed-history boundaries and exact A/B delta.
+- Final full backend suite: **95 passed**. `git diff --check` passed. No frontend runtime code changed in this revision; prior frontend checks are recorded below.
+- Offline artifacts: `local-exports/prompt-comparison-terra-002/`, including exact example-A.txt/example-B.txt. Literal prompt files also passed a byte-for-byte test after disabling Windows newline translation. Full I / High literal prompts and six added blocks also appear in `docs/prompt-comparison-example.md`; A6397, B7619 characters, delta1222. Other pairs and complete histories remain in requests.jsonl. Superseded artifacts remain preserved.
+- Revised plan: 48 screening calls; optional follow-up at most40; maximum88. Terra rates and possible cache-write premium yield reserve$2.619648 + $2.183040 = $4.802688 (rounded stage allowances$4.81). No actual provider calls, push or deployment. Earlier mini-model estimate below is historical and superseded.
+
+## 2026-10-29 CSAT feature branch (original verification)
 
 Working copy: `C:\Users\xulunl\Desktop\AI-CSR-Simulation`, branch `feature/csat-prompts-demo`, based on remote `c4532f64e374f76772fb3a93558b426c2fce8b95`. Original desktop project, Temp publication clone, local credentials/data, Aidol and Privy were left unchanged. A fresh `backend/.venv` was created with `uv sync --frozen`; Node dependencies match the unchanged lockfile.
 

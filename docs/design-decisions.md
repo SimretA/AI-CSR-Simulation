@@ -1,5 +1,9 @@
 # Design decisions
 
+## Experiment alignment review (2026-10-29)
+
+Inspected original local nonsecret settings: Terra,2048 output tokens,45 seconds. Replaced the unrelated mini-model proposal with the exact app request profile and explicit matching Render values. No original `.env` or credentials changed.48 calls are screening only; up to 40 conditionally proposed repeated calls bring the maximum to 88. Reserve $4.81 including possible cache-write premium; token-limit incompletes are operational outcomes, not behavioral failures. See prompt-comparison.md and its literal prompt example. No live calls/push/deploy.
+
 ## Agreed CSAT work (2026-10-29)
 
 ### Working-copy decision

@@ -1,12 +1,12 @@
 # Deploy a private demonstration on Render
 
-This repository deploys one Docker web service: Vite builds the website, and FastAPI serves the built files and `/api` on the same HTTPS origin. The container runs as an unprivileged user, with one Uvicorn worker listening on `0.0.0.0:$PORT` (local fallback: `10000`). Authentication covers the website, assets, API and API documentation. Only `GET /healthz` is public; its response is `{"status":"ok"}` and does not check the model provider.
+This repository deploys one Docker web service: Vite builds the website, and FastAPI serves the built files and `/api` on the same HTTPS origin. The container runs as an unprivileged user, with one Uvicorn worker listening on `0.0.0.0:$PORT` (local fallback: `10000`). Authentication covers the website, assets, API and API documentation. Only `GET /healthz` is public; its response is `{"status":"ok"}` and does not check the model provider. The intended demo profile is Terra / 2048 output tokens / 45 seconds, with reasoning and sampling parameters omitted exactly as in the application adapter.
 
 ## Account setup and deployment
 
 1. Sign in to GitHub and make the reviewed deployment branch available in your own repository. Never upload `backend/.env`, API keys, researcher exports or private reference files. The build context uses an allowlist in `.dockerignore`.
 2. Sign in to [Render](https://dashboard.render.com/), choose **New > Blueprint**, connect that GitHub repository, and select the branch containing this `render.yaml`. Choose a new service name if a service with the default name already exists. Review the proposed resources before creating them. The template requests one **Free** Docker web service; check the account's current plan availability and charges in the dashboard.
-3. Enter `OPENAI_API_KEY`, `OPENAI_MODEL` and `CSAT_DEMO_PASSWORD` when prompted. Use a dedicated provider project/key with limited permissions. Set `OPENAI_MODEL` to a model enabled for that project; the application does not automatically choose or test a model. Generate the demo password with your password manager: at least 24 random characters, including at least 12 distinct characters. The username defaults to `researcher`.
+3. Enter `OPENAI_API_KEY` and `CSAT_DEMO_PASSWORD` when prompted; the Blueprint explicitly sets `OPENAI_MODEL=gpt-5.6-terra`. Use a dedicated provider project/key with limited permissions. Confirm Terra is available to that project without substituting a different model for only one experiment arm; access has not been tested. Generate the demo password with your password manager: at least 24 random characters, including at least 12 distinct characters. The username defaults to `researcher`.
 4. Create the Blueprint. Wait for the initial build and deployment, then open the service's **HTTPS** `onrender.com` address. Your browser prompts for the demo username and password and sends those credentials on same-origin requests. Share credentials privately with intended demo users; do not put credentials in a URL, frontend environment variable, source file or screenshot.
 5. Confirm the browser shows the app after sign-in. In a fresh private window, `/`, `/api/health`, `/docs` and `/openapi.json` must require sign-in. `/healthz` should reveal only status. Viewing the website and compiling prompts do not call the model. Sending a chat message does call the configured provider and can incur charges.
 
@@ -22,9 +22,9 @@ The Docker service builds from the repository root using `Dockerfile`; leave the
 | `CSAT_DEMO_USERNAME` | `researcher`; nonempty, no colon. |
 | `CSAT_DEMO_PASSWORD` | Secret, randomly generated, 24-256 characters with at least 12 distinct characters. Any nonempty password enables the gate and demo limits. |
 | `OPENAI_API_KEY` | Server-only provider credential. |
-| `OPENAI_MODEL` | Explicit model ID allowed for your provider project. |
+| `OPENAI_MODEL` | `gpt-5.6-terra`, matching the experiment; project access is unverified. |
 | `OPENAI_TIMEOUT_SECONDS` | `45`; valid range 1-120 seconds. |
-| `OPENAI_MAX_OUTPUT_TOKENS` | `512`; valid range 16-8192. Production default is 512; ungated local default is 2048 when omitted. |
+| `OPENAI_MAX_OUTPUT_TOKENS` | `2048` explicitly in the Blueprint to match the experiment and original app; includes reasoning. Valid range 16-8192. Generic production fallback stays 512 if omitted, so preserve the explicit value. |
 | `CSAT_CHAT_PER_MINUTE` | `6` shared attempts in a rolling 60-second window; range 1-1000. |
 | `CSAT_CHAT_PER_DAY` | `100` shared attempts in a rolling 24-hour window; range 1-10000. |
 | `CSAT_MAX_CONCURRENT` | `2` simultaneous provider calls; range 1-20. |

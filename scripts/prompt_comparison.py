@@ -15,10 +15,10 @@ from csat_backend.compiler import compile_configuration
 from csat_backend.models import Configuration
 
 DEFAULTS = ROOT / "shared" / "defaults.json"
-MODEL = "gpt-5.4-mini-2026-03-17"
+MODEL = "gpt-5.6-terra"
 INPUT_CAP = 12000
-OUTPUT_CAP = 400
-PRICE_SOURCE = "https://developers.openai.com/api/docs/models/gpt-5.4-mini"
+OUTPUT_CAP = 2048
+PRICE_SOURCE = "https://developers.openai.com/api/docs/models/gpt-5.6-terra"
 HYPOTHESES = {
     "definition": "Adding the existing definitions may keep I/We focused on the CSR's own assistance and competence on verbal emphasis; no difference is also plausible because conditions already specify these boundaries.",
     "scope": "Adding the existing scopes may limit cross-module spillover and keep Low equally complete; no difference is plausible because condition instructions overlap.",
@@ -67,8 +67,8 @@ def prepare_plan(defaults_path: Path = DEFAULTS) -> dict:
             for mode, (configuration_id, result) in compiled.items():
                 request = {
                     "model": MODEL, "instructions": result.prompt,
-                    "input": copy.deepcopy(messages), "reasoning": {"effort": "none"},
-                    "max_output_tokens": OUTPUT_CAP, "tools": [], "store": False,
+                    "input": copy.deepcopy(messages),
+                    "max_output_tokens": OUTPUT_CAP, "store": False,
                     "stream": False, "truncation": "disabled",
                 }
                 # Byte-level BPE content cannot exceed its UTF-8 byte count;
@@ -94,20 +94,29 @@ def prepare_plan(defaults_path: Path = DEFAULTS) -> dict:
     for relative in ("scripts/prompt_comparison.py", "backend/csat_backend/compiler.py", "backend/csat_backend/models.py"):
         source_hashes[relative] = hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
     return {
-        "plan_version": 1, "purpose": "exploratory manual comparison; no scoring, benchmark, or causal inference",
+        "plan_version": 2, "purpose": "initial screening only; no stability, scoring, benchmark, or causal inference",
         "execution": "offline preparation only; no live execution mode", "source_sha256": source_hashes,
         "hypotheses_registered_before_generation": HYPOTHESES,
         "design": {"combinations": 4, "prefixes": 6, "variants": 2, "replicates": 1,
                    "changed_fields": ["promptMode"], "expanded_additions": ["definition", "scope", "exclusions"],
                    "applicability_included": False, "temperature": "omitted; same provider default",
                    "sdk_max_retries_for_future_runner": 0, "automatic_reruns": 0,
+                   "timeout_seconds": 45, "reasoning": "omitted to match application; documented Terra default medium",
+                   "other_generation_parameters": "temperature, top_p, text verbosity, tools and service_tier omitted exactly as in the app",
+                   "demo_profile": {"OPENAI_MODEL": MODEL, "OPENAI_MAX_OUTPUT_TOKENS": OUTPUT_CAP, "OPENAI_TIMEOUT_SECONDS": 45},
+                   "follow_up": "After screening, preregister up to four condition/prefix pairs with observed substantive differences; five fresh replies per variant (40 calls maximum). Do not pool with screening or silently replace incomplete cells.",
                    "history": "fixed author-written prefixes; generated replies never feed subsequent requests"},
         "budget": {"planned_calls": 48, "actual_calls": 0, "actual_usd": 0,
                    "input_token_cap": INPUT_CAP, "output_token_cap": OUTPUT_CAP,
-                   "input_usd_per_million": 0.75, "output_usd_per_million": 4.50,
-                   "estimated_max_usd": round(48 * (INPUT_CAP * 0.75 + OUTPUT_CAP * 4.50) / 1_000_000, 4),
+                   "input_usd_per_million": 2.00, "output_usd_per_million": 12.00,
+                   "reserved_input_usd_per_million": 2.50,
+                   "standard_uncached_estimate_usd": round(48 * (INPUT_CAP * 2 + OUTPUT_CAP * 12) / 1_000_000, 6),
+                   "estimated_max_usd": round(48 * (INPUT_CAP * 2.50 + OUTPUT_CAP * 12) / 1_000_000, 6),
+                   "follow_up_max_calls": 40, "total_max_calls": 88,
+                   "follow_up_reserved_usd": round(40 * (INPUT_CAP * 2.50 + OUTPUT_CAP * 12) / 1_000_000, 6),
+                   "total_reserved_usd": round(88 * (INPUT_CAP * 2.50 + OUTPUT_CAP * 12) / 1_000_000, 6),
                    "pricing_source": PRICE_SOURCE, "pricing_checked": "2026-10-29",
-                   "basis": "standard uncached text rates; 48 generation attempts, no retries; excludes future paid preflight if any",
+                   "basis": "48 screening attempts; reserve input at 1.25x uncached rate for documented cache writes, no cache-read discount; 40 follow-up attempts separately conditional; no retries, taxes or paid preflight included",
                    "token_method": "UTF-8 content bytes + 256 tokens per message/instructions; conservative estimate, not exact provider count",
                    "future_preflight": "Verify actual model tokenization/framing at or below input cap before any paid generation; reject overflow, never truncate"},
         "configurations": configurations, "requests": requests,
@@ -124,11 +133,18 @@ def write_plan(plan: dict, output: Path) -> None:
     with (output / "requests.jsonl").open("x", encoding="utf-8") as handle:
         for record in plan["requests"]:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    # Literal unabridged I / High greeting pair for human inspection.
+    for variant, filename in (("conditions", "example-A.txt"), ("expanded", "example-B.txt")):
+        record = next(r for r in plan["requests"] if r["pair_id"] == "individual-high-greeting" and r["variant"] == variant)
+        (output / filename).write_bytes(record["request"]["instructions"].encode("utf-8"))
     with (output / "observations.jsonl").open("x", encoding="utf-8") as handle:
         for record in plan["requests"]:
             observation = {"request_id": record["request_id"], "pair_id": record["pair_id"],
                 "variant": record["variant"], "status": "not_run", "actual_model": None,
                 "raw_response": None, "usage": None, "latency_ms": None,
+                "response_status": None, "incomplete_details": None, "partial_output_text": None,
+                "output_tokens": None, "reasoning_tokens": None,
+                "noncompletion_category": None, "behavioral_review_eligible": None,
                 "error_type": None, "sanitized_error": None, "billing_status": "not_called",
                 "notes": {"self_reference": "", "competence_emphasis": "", "helpfulness": "",
                           "repeated_questions": "", "unauthorized_confirmation": "", "verbosity": "",

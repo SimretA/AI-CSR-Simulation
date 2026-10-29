@@ -33,10 +33,10 @@ Set these values locally, without committing the file:
 
 ```dotenv
 OPENAI_API_KEY=your-own-api-key
-OPENAI_MODEL=your-accessible-model-id
+OPENAI_MODEL=gpt-5.6-terra
 ```
 
-Use an exact model identifier accessible to your account that supports the adapter's Responses API request. No model is preselected or verified by this repository. Credentials belong only in `backend/.env`, never in frontend variables, prompts, or exported JSON. Explicit process environment variables override this file. The root `.env.example` is reference-only.
+Use an exact model identifier accessible to your account that supports the adapter's Responses API request. The example and Render demo profile select `gpt-5.6-terra`; account access is not verified. Keep the experiment and intended demo settings aligned. Credentials belong only in `backend/.env`, never in frontend variables, prompts, or exported JSON. Explicit process environment variables override this file. The root `.env.example` is reference-only.
 
 Blank values allow configuration editing and prompt preview; chat requires both settings. Starting the app and checking health make no model calls. Sending or explicitly retrying a chat message can incur API charges. Configuration status shows whether values are present, not whether authentication or model access works.
 
@@ -110,13 +110,13 @@ The opening is instructed to stay neutral until the customer explains the issue;
 
 `Dockerfile` and `render.yaml` prepare one service serving built frontend and `/api` on the same HTTPS origin. [Activation instructions](docs/deployment.md) cover account/repository access, service creation, one worker/instance and teammate sign-in. After a separately authorized push, select this feature branch when creating the service; this work has not been pushed.
 
-Set server-only `OPENAI_API_KEY`, `OPENAI_MODEL`, `CSAT_DEPLOYMENT=production`, `CSAT_DEMO_USERNAME`, and a random `CSAT_DEMO_PASSWORD` (24-256 characters). Render supplies `PORT`. Optional settings: `OPENAI_TIMEOUT_SECONDS`, `OPENAI_MAX_OUTPUT_TOKENS`, `CSAT_CHAT_PER_MINUTE`, `CSAT_CHAT_PER_DAY`, `CSAT_MAX_CONCURRENT`, `CSAT_MAX_PROMPT_CHARACTERS`, `CSAT_MAX_HISTORY_CHARACTERS`. Production defaults allow 6 chat attempts/minute, 100/rolling day and 2 concurrent calls, with 20,000-character prompt/history caps and 512 output tokens. Production refuses to start without a strong demo password.
+Set server-only `OPENAI_API_KEY`, `OPENAI_MODEL`, `CSAT_DEPLOYMENT=production`, `CSAT_DEMO_USERNAME`, and a random `CSAT_DEMO_PASSWORD` (24-256 characters). Render supplies `PORT`. Optional settings: `OPENAI_TIMEOUT_SECONDS`, `OPENAI_MAX_OUTPUT_TOKENS`, `CSAT_CHAT_PER_MINUTE`, `CSAT_CHAT_PER_DAY`, `CSAT_MAX_CONCURRENT`, `CSAT_MAX_PROMPT_CHARACTERS`, `CSAT_MAX_HISTORY_CHARACTERS`. Production defaults allow 6 chat attempts/minute, 100/rolling day and 2 concurrent calls, with 20,000-character prompt/history caps and an explicit 2,048-output-token cap matching the experiment. Production refuses to start without a strong demo password.
 
 Teammates open the HTTPS URL and enter the owner-shared demo username/password in the browser sign-in prompt. They never receive the provider API key. Sessions/configurations remain local to each browser and origin; moving from localhost to the demo does not transfer them. Export/import explicitly to move work. Budgets are shared and reset on process restart; this minimal gate is not multi-user account management. Keep one instance/worker and configure provider-side spend controls before activation.
 
 ## Developer prompt comparison (no paid calls run)
 
-From the root, run `backend/.venv/Scripts/python.exe scripts/prompt_comparison.py` for an offline summary; add `--output local-exports/prompt-comparison-plan-004` to write exact paired prompts and request records to a new ignored directory. The preparer has no live-call mode. [Experiment plan](docs/prompt-comparison.md): 48 proposed generation calls, fixed `gpt-5.4-mini-2026-03-17`, input cap 12,000 and output cap 400 tokens/call; conservative standard-rate ceiling **$0.5184**. Actual token preflight and separate approval are needed before a live run. Fixture tests validate application logic only; they do not demonstrate model compliance. There are no website scoring or annotation features.
+From the root, run `backend/.venv/Scripts/python.exe scripts/prompt_comparison.py` for an offline summary; add `--output local-exports/prompt-comparison-terra-003` to write exact paired prompts and request records to a new ignored directory. The preparer has no live-call mode. [Experiment plan](docs/prompt-comparison.md): 48 screening calls on `gpt-5.6-terra`, matching the intended demo: input cap 12,000 and total output cap 2,048 tokens/call. Reserve **$2.62** including possible cache-write premium; an optional repeated follow-up adds at most 40 calls/$2.19 (88 calls/$4.81 combined). Incomplete responses are recorded separately from behavioral failures. Actual token preflight and separate approval are needed before a live run. Fixture tests validate application logic only; they do not demonstrate model compliance. There are no website scoring or annotation features.
 
 ## Troubleshooting
 
