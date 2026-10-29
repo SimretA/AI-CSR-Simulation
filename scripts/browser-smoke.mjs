@@ -69,7 +69,8 @@ try {
  await custom.getByRole('checkbox', { name: 'Enable Browser custom dimension', exact: true }).check();
  await expect(custom.getByLabel('Behavioral definition')).toHaveCount(0);
  await expect(custom.getByLabel('Evidence limitations')).toHaveCount(0);
- await custom.getByRole('button',{name:'Move Browser custom dimension up',exact:true}).click();
+ await expect(page.getByRole('button',{name:/Move .* (up|down)/i})).toHaveCount(0);
+ await expect(custom.locator('.module-actions > button')).toHaveText('Remove module');
  await openPrompt();
  await expect(page.getByTestId('compiled-prompt')).toContainText('Use a short numbered list');
  await expect(page.getByTestId('compiled-prompt')).toContainText('Selected condition: Concise');

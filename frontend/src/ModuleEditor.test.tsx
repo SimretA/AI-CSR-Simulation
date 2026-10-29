@@ -1,12 +1,12 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { ModuleEditor } from './ModuleEditor';
 import { createModule } from './configuration';
 import type { Module } from './types';
 function Harness({runtime=false}:{runtime?:boolean}) {
  const [module,setModule]=useState<Module>(()=>createModule(0,runtime?'runtime':'prompt'));
- return <><ModuleEditor module={module} index={0} count={1} onChange={setModule} onMove={()=>{}} onRemove={()=>{}} /><output data-testid="state">{JSON.stringify(module)}</output></>;
+ return <><ModuleEditor module={module} onChange={setModule} onRemove={()=>{}} /><output data-testid="state">{JSON.stringify(module)}</output></>;
 }
 describe('generic module editor', () => {
  it('edits conditions without exposing metadata fields and preserves metadata',()=>{
@@ -49,4 +49,19 @@ describe('generic module editor', () => {
   expect(JSON.parse(screen.getByTestId('state').textContent!).options[0].runtime.targetDelayMs).toBe(3500);
   expect(screen.queryByLabelText('Prompt')).not.toBeInTheDocument();
  });
+});
+
+
+it('has no reorder controls and restores defaults without changing stored order',()=>{
+ const module={...createModule(7),name:'Ordered module',selectedOption:'low'};
+ const builtin={...module,order:0,selectedOption:'high'};
+ const onChange=vi.fn();
+ render(<ModuleEditor module={module} builtin={builtin} onChange={onChange} onRemove={()=>{}}/>);
+ fireEvent.click(screen.getByText('Edit'));
+ fireEvent.click(screen.getByText('Advanced'));
+ expect(screen.queryAllByRole('button',{name:/Move .* (up|down)/i})).toHaveLength(0);
+ expect(screen.queryByRole('button',{name:/^(Up|Down)$/})).not.toBeInTheDocument();
+ expect(screen.getByRole('combobox',{name:'Condition for Ordered module'})).toHaveValue('low');
+ fireEvent.click(screen.getByRole('button',{name:'Restore defaults'}));
+ expect(onChange).toHaveBeenCalledWith({...builtin,order:7,revision:module.revision+1});
 });

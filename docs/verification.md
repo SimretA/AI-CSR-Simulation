@@ -1,5 +1,13 @@
 # Verification record
 
+## Local configuration and editor cleanup (2026-10-29)
+
+- The new checkout had no `backend/.env`. The loader already resolves it from `settings.py`, independent of the launch directory; added a regression test for that default path and for blank process overrides remaining unconfigured. No production loader/provider change was needed.
+- With authorization, copied only the existing key/model/output-cap/timeout settings into this checkout's ignored `backend/.env`; the original file remained unchanged. Preserved the existing OpenAI Responses adapter/default endpoint and Terra / 2048 / 45 profile. No secrets entered source, exports or the commit.
+- Restarted only verified backend processes using the existing ownership/PID checks and launcher; the frontend process stayed running. Actual backend health and the unmocked browser dialog recognize the key and model. This verifies configuration readiness only: live authentication remains untested and no paid calls were made.
+- Removed Advanced module Up/Down controls and their callback props, without replacement controls. Restore/remove action spacing remains aligned on desktop/mobile. Stored order fields, sorting, selected-condition editing, Restore defaults and frozen snapshots are unchanged.
+- Regression first failed because both reorder buttons remained. Final checks: **104 backend tests**, **42 frontend tests**, TypeScript/production build, and **8 Edge browser smoke checks** passed. Actual desktop (1440x960) and mobile (390x844) dialog/editor screenshots were inspected under ignored `.run/local-config-ui/`; selection/restore retained ordering and snapshots. Browser tests blocked or intercepted chat requests; no provider requests were sent. Independent read-only review found no actionable issues. Original project and unrelated services were not modified. App remains at `http://127.0.0.1:5173`.
+
 ## Approved A-default decision (2026-10-29)
 
 - Baseline: 95 backend and 36 frontend tests passed. Shipped defaults already used `promptMode: conditions`; retained that construction, shared wording and all generation settings unchanged.

@@ -59,3 +59,28 @@ def test_load_settings_reads_only_explicit_backend_env_file(tmp_path, monkeypatc
 def test_settings_reject_unbounded_timeout():
     with pytest.raises(ValueError):
         Settings(timeout_seconds=121)
+
+
+def test_default_env_discovery_ignores_launch_directory(tmp_path, monkeypatch):
+    from csat_backend import settings as settings_module
+    backend_root = tmp_path / "checkout" / "backend"
+    backend_root.mkdir(parents=True)
+    (backend_root / ".env").write_text(
+        "OPENAI_API_KEY=test-only-backend-key\nOPENAI_MODEL=gpt-5.6-terra\n"
+        "OPENAI_MAX_OUTPUT_TOKENS=2048\nOPENAI_TIMEOUT_SECONDS=45\n", encoding="utf-8")
+    unrelated = tmp_path / "unrelated-launch-directory"
+    unrelated.mkdir()
+    (unrelated / ".env").write_text("OPENAI_API_KEY=wrong-key\nOPENAI_MODEL=wrong-model\n", encoding="utf-8")
+    monkeypatch.setattr(settings_module, "BACKEND_ROOT", backend_root)
+    for name in ("OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_MAX_OUTPUT_TOKENS", "OPENAI_TIMEOUT_SECONDS", "CSAT_DEPLOYMENT", "CSAT_DEMO_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(unrelated)
+    loaded = load_settings()
+    assert loaded.api_key == "test-only-backend-key"
+    assert loaded.model == "gpt-5.6-terra"
+    assert loaded.max_output_tokens == 2048
+    assert loaded.timeout_seconds == 45
+    assert loaded.configured
+    # A blank explicit override remains an error state, not a fallback to a key.
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    assert not load_settings().configured
