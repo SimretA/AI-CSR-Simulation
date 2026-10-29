@@ -2,13 +2,13 @@
 
 A local customer-service prompt playground with a monochrome React interface and a FastAPI backend. You play the human customer; the AI plays the CSR. **Flight cancellation is the only built-in scenario.** Enable stackable modules, choose their conditions, inspect the compiled prompt, and chat in a frozen conversation. There is no evaluation or scoring functionality.
 
-Each teammate runs both services locally and supplies their own **server-side API credentials**. GitHub hosts the code; it does not automatically host the running FastAPI application.
+Run locally with your own **server-side API credentials**, or use a shared password-protected demo once its owner activates the prepared Render deployment. GitHub hosts the code; it does not automatically run the application. See [deployment setup and teammate access](docs/deployment.md).
 
 ## Requirements
 
-The setup and launcher scripts target **Windows with Windows PowerShell 5.1**. Install Git, Python **3.11 or newer**, Node.js **22.11 or newer in the 22.x line** (includes npm), and `uv`. Use the checked-in lockfiles; broader Python/Node combinations, macOS/Linux launchers, and cloud deployment have not been verified. The verification record lists the exact tested versions. Microsoft Edge is needed only for browser smoke tests.
+The setup and launcher scripts target **Windows with Windows PowerShell 5.1**. Install Git, Python **3.11 or newer**, Node.js **22.11 or newer in the 22.x line** (includes npm), and `uv`. Use the checked-in lockfiles; broader Python/Node combinations, macOS/Linux launchers have not been verified. The Render container is prepared but has not been deployed or built with a running Docker daemon. The verification record lists the exact tested versions. Microsoft Edge is needed only for browser smoke tests.
 
-If Python is not already installed, `uv python install 3.13` installs a compatible interpreter. Obtain uv from [its installation guide](https://docs.astral.sh/uv/getting-started/installation/). This project does not require a database or Docker.
+If Python is not already installed, `uv python install 3.13` installs a compatible interpreter. Obtain uv from [its installation guide](https://docs.astral.sh/uv/getting-started/installation/). Local development needs neither a database nor Docker. The optional Render deployment uses Docker.
 
 ## Clone and set up
 
@@ -78,13 +78,13 @@ This creates **Start CSAT.lnk** and **Stop CSAT.lnk** inside the project folder.
 
 ## Use the application
 
-1. Select modules with their enable switches, then select conditions.
+1. Select modules with their enable switches and choose conditions **before starting a new conversation**.
 2. Use **View Prompt** to inspect Draft preview and, once created, Active session.
 3. Choose **New conversation**, then chat as the customer.
 
-All built-in modules start disabled. Disabled means no explicit instruction for that dimension, not Low or a validated neutral condition. Controls cover I/We self-reference, competence language, emotional language, small talk, and response delay. Module editing supports custom conditions and ordering.
+All built-in modules start disabled. Disabled means no explicit instruction for that dimension, not Low or a validated neutral condition. Controls cover I/We self-reference, competence language, emotional language, small talk, and response delay. Edit exposes condition prompts (High/Low, I/We) or Fast/Slow runtime delays. Advanced retains custom keys/labels, add/remove, ordering and restore. Definition, scope, applicability, exclusions and source/evidence metadata remain in saved configurations and exports; their editing fields have been removed. Source documentation remains in [module evidence](docs/module-evidence.md).
 
-**Changes apply only to new conversations.** Each conversation freezes its configuration, compiled prompt, runtime settings, and requested model. After changing `OPENAI_MODEL`, restart the backend and create a new conversation.
+**Changes apply to a new conversation.** Each conversation freezes its configuration, compiled prompt, runtime settings, and requested model. After changing `OPENAI_MODEL`, restart the backend and create a new conversation.
 
 If an older scenario or definition appears, use **Menu > Load updated defaults**, then **New conversation**. This saves a copy of the current draft first; saved conversations remain unchanged. Refreshing the page alone does not replace browser-saved drafts.
 
@@ -96,7 +96,27 @@ Drafts, configurations, and conversations are stored in **this browser's local s
 
 Exports contain messages, frozen prompts, configuration/evidence, model IDs, and timing metadata. They do not include backend API credentials. Keep exports out of Git. Sending chat transmits the conversation history and compiled instructions to the model provider. The adapter requests `store=False`; this is not a guarantee about all provider retention. Use fictional customer data.
 
-There is no real airline integration, reservation engine, authentication, shared database, or participant assignment. Rebooking confirmations are simulated and depend on prompt adherence. Modules and their independence are not behaviorally validated. Response speed buffers a completed reply until the selected delay has elapsed; model/network latency and background tabs can exceed it. The launcher uses local Vite development mode; the production build alone does not deploy or host the backend.
+There is no real airline integration, reservation engine, shared database, or participant assignment. The optional shared demo has server-enforced authentication and usage limits. Rebooking confirmations are simulated and depend on prompt adherence. Modules and their independence are not behaviorally validated. Response speed buffers a completed reply until the selected delay has elapsed; model/network latency and background tabs can exceed it. The launcher uses local Vite development mode; the production build alone does not deploy or host the backend.
+
+## Prompt behavior and updated defaults
+
+Fresh defaults compile only selected condition text from enabled language modules, alongside shared base/scenario instructions. Legacy drafts retain the original compiler behavior, including definition, scope, applicability and exclusions. Hiding fields does not change that behavior. View Prompt shows exactly what is compiled; the [field audit](docs/design-decisions.md) documents every inclusion/exclusion.
+
+Use **Menu > Load updated defaults** to adopt the new instructions. The app validates and durably saves a separate copy of your draft first; failed validation or storage blocks replacement. Existing conversations retain their prompt/fingerprint. Reopen a saved draft to recover edits. Do not clear browser storage to update defaults.
+
+The opening is instructed to stay neutral until the customer explains the issue; specific reservation details require a matching name or reference. Private background is excluded. Consent must precede a clearly simulated confirmation. These are model instructions, not proof of live-model compliance or a reservation transaction engine.
+
+## Shared Render demo (prepared, not published)
+
+`Dockerfile` and `render.yaml` prepare one service serving built frontend and `/api` on the same HTTPS origin. [Activation instructions](docs/deployment.md) cover account/repository access, service creation, one worker/instance and teammate sign-in. After a separately authorized push, select this feature branch when creating the service; this work has not been pushed.
+
+Set server-only `OPENAI_API_KEY`, `OPENAI_MODEL`, `CSAT_DEPLOYMENT=production`, `CSAT_DEMO_USERNAME`, and a random `CSAT_DEMO_PASSWORD` (24-256 characters). Render supplies `PORT`. Optional settings: `OPENAI_TIMEOUT_SECONDS`, `OPENAI_MAX_OUTPUT_TOKENS`, `CSAT_CHAT_PER_MINUTE`, `CSAT_CHAT_PER_DAY`, `CSAT_MAX_CONCURRENT`, `CSAT_MAX_PROMPT_CHARACTERS`, `CSAT_MAX_HISTORY_CHARACTERS`. Production defaults allow 6 chat attempts/minute, 100/rolling day and 2 concurrent calls, with 20,000-character prompt/history caps and 512 output tokens. Production refuses to start without a strong demo password.
+
+Teammates open the HTTPS URL and enter the owner-shared demo username/password in the browser sign-in prompt. They never receive the provider API key. Sessions/configurations remain local to each browser and origin; moving from localhost to the demo does not transfer them. Export/import explicitly to move work. Budgets are shared and reset on process restart; this minimal gate is not multi-user account management. Keep one instance/worker and configure provider-side spend controls before activation.
+
+## Developer prompt comparison (no paid calls run)
+
+From the root, run `backend/.venv/Scripts/python.exe scripts/prompt_comparison.py` for an offline summary; add `--output local-exports/prompt-comparison-plan-004` to write exact paired prompts and request records to a new ignored directory. The preparer has no live-call mode. [Experiment plan](docs/prompt-comparison.md): 48 proposed generation calls, fixed `gpt-5.4-mini-2026-03-17`, input cap 12,000 and output cap 400 tokens/call; conservative standard-rate ceiling **$0.5184**. Actual token preflight and separate approval are needed before a live run. Fixture tests validate application logic only; they do not demonstrate model compliance. There are no website scoring or annotation features.
 
 ## Troubleshooting
 

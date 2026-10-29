@@ -1,4 +1,27 @@
-# Sync verification — 2026-10-21
+# Verification record
+
+## 2026-10-29 CSAT feature branch
+
+Working copy: `C:\Users\xulunl\Desktop\AI-CSR-Simulation`, branch `feature/csat-prompts-demo`, based on remote `c4532f64e374f76772fb3a93558b426c2fce8b95`. Original desktop project, Temp publication clone, local credentials/data, Aidol and Privy were left unchanged. A fresh `backend/.venv` was created with `uv sync --frozen`; Node dependencies match the unchanged lockfile.
+
+Checks actually run:
+
+- Baseline: 55 backend tests and 36 frontend tests passed.
+- New condition-mode tests first returned expected 422 failures; simplified editor test first found the unwanted metadata fields. Both passed after implementation.
+- Final `backend/.venv/Scripts/python.exe -m pytest -q`: **93 passed**, including 30 deployment and 4 comparison tests. Covers shared compiler/preview/chat, old snapshot import equality, metadata preservation, identity-private field exclusions, authentication, rolling quotas, concurrency release, cross-site request rejection and static/API routing.
+- `npm.cmd run typecheck`: passed. `npm.cmd test`: **36 passed**. `npm.cmd run build`: passed with Vite 6.4.4.
+- Edge `scripts/browser-smoke.mjs`: **8 checks passed**. `scripts/configuration-smoke.mjs`: **5 checks passed**. Real backend compilation/import with intercepted provider requests; **zero live calls**.
+- Desktop 1440x960 and mobile 390x844/390x667 screenshots inspected: monochrome workspace preserved; condition controls, tabs, notice and composer fit. Screenshots/test exports remain under ignored `.run/`.
+- `scripts/gated-browser-smoke.mjs`: passed against the built single-service frontend and a real Vite proxy. Five protected routes reject anonymous access, public readiness exposes only status, authenticated compile/preview and new-session creation work. The proxy regression reproduced as403 before `changeOrigin:false`, then passed. No chat request sent.
+- Offline comparison generated 48 exact proposed request records, eight frozen configurations, hypotheses and empty observations into `local-exports/prompt-comparison-plan-003/`. Prompt lengths6397-7770characters/UTF8bytes; conservative input estimates6915-11879tokens. The superseded 001 and 002 artifacts remain preserved. Actual calls0, actual cost$0.
+- `git diff --check`: passed. Ignore rules checked for credentials, venv/node_modules, runtime data, backups and local exports. Staging audit performed before commit.
+
+The tests validate **application logic, not live model compliance**. Neutral opening, information-use restraint, helpfulness, natural wording and consent are prompt requirements; no generated behavior was observed. The 48-call comparison is exploratory and unrun (12000 input/400 output token caps, estimated generation ceiling$0.5184 under documented rates/assumptions). No proof of causal independence or validated benchmark is claimed.
+
+The Docker CLI is installed but no Docker daemon is available (`docker_engine` pipe missing), so the container build/runtime and Render deployment remain unverified. Official Render Docker, Blueprint and FastAPI instructions were consulted; the same built frontend/API routing and access gate were exercised locally. No resources were created, no service published, no credentials exposed, and no push performed. Activation steps are in deployment.md. In-memory limits reset on restart; retain one worker/instance and configure provider spend controls before exposure.
+
+## Earlier verification (historical)
+
 
 Verification used a separate clone of the destination repository, initially containing only its original `.gitignore` and initial commit. Application files were copied through an explicit allowlist. No preinstalled project virtual environment or node_modules was copied. The original local application and excluded local files were preserved.
 

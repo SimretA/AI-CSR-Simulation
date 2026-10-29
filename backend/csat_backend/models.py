@@ -84,7 +84,7 @@ class Module(StrictModel):
 
 class Scenario(StrictModel):
     # Optional additions preserve the schema-1 historical snapshot format.
-    promptVersion: Literal[2] | None = None
+    promptVersion: Literal[2, 3] | None = None
     privateCustomerBackground: Text | None = None
     id: Identifier
     name: NonBlank
@@ -97,6 +97,8 @@ class Scenario(StrictModel):
 
 
 class Configuration(StrictModel):
+    # Missing preserves historical prompt text and fingerprints.
+    promptMode: Literal["conditions", "expanded"] | None = None
     schemaVersion: Literal[1]
     id: Identifier
     name: NonBlank

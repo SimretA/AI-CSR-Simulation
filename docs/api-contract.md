@@ -8,8 +8,8 @@ POST /api/chat body {configuration:Configuration, history:{role:"user"|"assistan
 POST /api/validate-import body ExportBundle -> validated ExportBundle. This endpoint must validate snapshots by recompilation, including prompt/sections/runtime/fingerprint consistency; imported IDs cannot collide internally.
 Errors: {detail:string}, sanitized; 422 input issues; 503 missing config; 409 model/fingerprint mismatch; 502 provider failure; 504 timeout; 413 limits. Frontend accepts string detail or generic safe fallback.
 
-Configuration = {schemaVersion:1,id:string,name:string,revision:integer>=1,basePrompt:string,scenario:Scenario,modules:Module[]}
-Scenario = {promptVersion?:2|null,privateCustomerBackground?:string|null,id:string,name:string,customerBrief:string,facts:string,policies:string,requiredInformation:string,permittedAssistance:string,researcherChecklist:string}
+Configuration = {schemaVersion:1,promptMode?:"conditions"|"expanded"|null,id:string,name:string,revision:integer>=1,basePrompt:string,scenario:Scenario,modules:Module[]}
+Scenario = {promptVersion?:2|3|null,privateCustomerBackground?:string|null,id:string,name:string,customerBrief:string,facts:string,policies:string,requiredInformation:string,permittedAssistance:string,researcherChecklist:string}
 Module = {id:string,name:string,definition:string,scope:string,exclusions:string,applicability:string,kind:"prompt"|"runtime",enabled:boolean,order:integer>=0,options:Option[],selectedOption:string,revision:integer>=1,evidence:Evidence}
 Option = {key:string,label:string,promptText?:string,runtime?:{targetDelayMs:integer 0..60000}}
 Evidence = {sources:Source[],originalDefinition:string,originalMeasurement:string,adaptation:string,limitations:string,examplesAuthorCreated:boolean,localVerification:"pending"|"verified"|"not-applicable",behavioralValidation:"not-validated"|"pilot-reviewed"}
@@ -26,3 +26,7 @@ Failed/cancelled user turns remain once and may be retried; only completed prior
 Import adds configurations and conversations under fresh IDs (session identity only, configuration IDs remain frozen inside snapshots). Never overwrite existing data. Imported configured snapshot must pass backend recompilation.
 
 Scenario promptVersion=2 excludes customerBrief from model instructions; only CSR facts/rules/information/permitted assistance enter the scenario section. Omitted/null promptVersion retains legacy brief inclusion. privateCustomerBackground and researcherChecklist are always excluded. The full configuration still participates in fingerprints, but absent new optional fields are omitted to preserve historical hashes. Defaults contain exactly one built-in flight-cancellation scenario. Existing user-created scenarios and snapshots remain accepted; imports preserve omitted new fields rather than materializing defaults.
+
+2026-10-29 additions: Configuration.promptMode is optional `conditions` | `expanded` | null. Missing/null retains historical metadata assembly; conditions includes selected condition only; expanded adds definition/scope/exclusions but not applicability. Scenario.promptVersion accepts 2 or 3; both exclude customerBrief, and 3 labels facts as reservation reference usable after identification. Absent fields remain absent on import and in historical fingerprints. See design-decisions.md for the full field audit.
+
+Deployment: optional server Basic authentication protects website and all API/docs routes. GET/HEAD /healthz is public and returns only {status:"ok"}. POST /api/chat can return 429 with Retry-After for shared budget/capacity limits, or 413 for deployment prompt/history limits; neither rejection invokes the provider. See deployment.md for settings and single-worker constraints.

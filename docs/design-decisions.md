@@ -1,5 +1,49 @@
 # Design decisions
 
+## Agreed CSAT work (2026-10-29)
+
+### Working-copy decision
+
+The maintained desktop folder `C:\Users\xulunl\Desktop\csat-prompt-stack` had no `.git`. The previous publication clone under `Temp/ai-csr-sync-20261021` was clean on main at `c4532f64e374f76772fb3a93558b426c2fce8b95`; live `git ls-remote` confirmed GitHub HEAD/main at that same commit. A fresh persistent clone at `C:\Users\xulunl\Desktop\AI-CSR-Simulation` retains remote history on feature branch `feature/csat-prompts-demo`.
+
+Before edits, tracked-file comparison found application Python/TypeScript and lockfiles identical. Differences: broader remote ignore rules; portable README/launcher test paths and shortcut creation; remote hidden service windows versus local visible windows; research documentation trimmed for publication; source URLs changed from local PDFs to public DOI/arXiv URLs. The remote version is the branch base. Original local-only references, audit records, backups, launchers, credentials and browser data stay in place. Nothing was copied over the original project, Aidol or Privy. No credentials were copied. Browser storage belongs to origins, not checkouts: export/import to transfer work; two copies on the same origin share storage.
+
+### Compilation and editor decision
+
+Keep the monochrome chat layout and generic module/options system. Condition prompts are primary; remove metadata fields from ModuleEditor. Metadata survives ordinary edits, persistence and exports, with source documentation in module-evidence.md. No sliders, intermediate defaults, scoring or annotation features are added.
+
+Optional configuration `promptMode` explicitly versions language assembly. Missing/null retains historical behavior. Fresh defaults set `conditions`; the developer comparison uses `expanded`. Mode participates in fingerprints when present, while absent fields remain absent. Imports and chat still use the same backend compiler as preview. Old frozen text/hash/runtime remains unchanged; loading updated defaults first saves the old draft and never rewrites conversations. Older app versions cannot consume new mode/version fields.
+
+| Field | Legacy (mode missing/null) | conditions | expanded (comparison) |
+| --- | --- | --- | --- |
+| Base prompt | Included | Included | Included |
+| Scenario name, facts, policies, required information, permitted assistance | Included | Included | Included |
+| Human customer brief | Only when scenario promptVersion missing/null | Same version rule | Same version rule |
+| Private customer background, researcher checklist | Excluded | Excluded | Excluded |
+| Enabled prompt module name, selected label/condition text | Included | Included | Included |
+| Definition, scope, exclusions | Included | Excluded | Included verbatim |
+| Applicability/trigger text | Included | Excluded | Excluded |
+| Source bibliography and evidence | Excluded | Excluded | Excluded |
+| Unselected options and disabled modules | Excluded | Excluded | Excluded |
+| Runtime modules/delay | Runtime only | Runtime only | Runtime only |
+
+The entire configuration, including excluded metadata, participates in the provenance hash. That hash is not authentication. The old UI merely collapsed metadata; it did **not** remove it from prompts. The new UI describes legacy-draft compilation and how to load updated defaults. This is product simplification, not an empirical finding that extra sections are useless.
+
+### Conversational realism and information boundary
+
+The old prompt supplied the full reservation as immediately available and exposed phrases such as ?fictional scenario policy,? ?our adaptation,? and ?supplied options.? It had no explicit greeting-only rule. New default revision 4 and scenario promptVersion 3 retain flight facts but label them as reference usable only after identity matches; distinguish customer disclosure from reference information; prescribe a neutral greeting; require a matching name or reference before discussing a specific reservation; forbid repeated identification, unrelated fact dumps and implementation language; and require agreement before simulated confirmation. Private background/researcher criteria remain excluded. Competence High/Low wording is unchanged and both share helpfulness, accuracy, options and permissions.
+
+Reservation facts remain in the system prompt from the first call. Identification, progressive disclosure and consent are **instructional constraints, not a server retrieval gate or transaction state machine**. No airline tools exist and the server performs no booking. Model adherence is untested; fixture tests check which instructions reach the provider. Historical conversations deliberately retain their earlier behavior. The interface notice makes simulation status visible without requiring implementation jargon in ordinary replies.
+
+### Comparison and deployment decisions
+
+The developer-only comparison adds exactly existing definition/scope/exclusions to the same conditions, using four I/We x High/Low combinations and six fixed prefixes. It cannot make live calls. Hypotheses, exact artifacts, conservative caps/cost and failure-recording procedure are in [prompt-comparison.md](prompt-comparison.md). No outcomes or causal independence are claimed. Future evidence can justify folding a useful exclusion into a condition/shared rule; none has been collected.
+
+One FastAPI service serves the Vite build and API on one origin. Use Docker on Render, server-only credentials, HTTP Basic authentication over HTTPS, fail-closed production startup, shared rate/concurrency/input/output caps and one worker/instance. Public readiness exposes no configuration. Deployment, paid model calls and pushing remain separate activation steps; see [deployment.md](deployment.md). In-memory quotas reset on restart; no shared accounts/database or cross-device persistence is introduced.
+
+## Historical decisions (2026-10-21; superseded where noted above)
+
+
 ## Flight cancellation and competence language revision (2026-10-21)
 
 This revision supersedes the earlier built-in printer/return fixtures and demonstrated-problem-resolution High/Low operationalization. Earlier working notes remain in the original local project and are not distributed here. Academic citations are retained in module-evidence.md. User-created configurations and historical conversation snapshots remain in their owners' browsers; loading updated defaults does not overwrite them.

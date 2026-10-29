@@ -151,7 +151,7 @@ export default function App() {
     <ChatPanel scenario={draft.scenario} draftChanged={Boolean(active&&JSON.stringify(active.configuration)!==JSON.stringify(draft))} active={active} conversations={chat.conversations} waiting={chat.waiting} health={health} newBusy={newBusy} onNew={()=>void startConversation()} onSwitch={id=>{creation.current?.abort();setNewBusy(false);controller.switchTo(id);}} onSend={text=>{void controller.send(text).catch(error=>setNotice(errorText(error)));}} onRetry={()=>{void controller.retry().catch(error=>setNotice(errorText(error)));}} onCancel={controller.cancel} onRefresh={()=>void refreshHealth()}/>
 
    </main>
-   <footer className="app-footer"><span>Exploratory workspace / Behavior not validated</span></footer>
+   <footer className="app-footer"><span>Simulation only. No real airline access or reservation changes.</span></footer>
   </>}
   {showConfiguration&&<ConfigurationDialog onClose={()=>setShowConfiguration(false)} onStatus={setHealth} workspaceReady={Boolean(draft)} starting={newBusy} onStart={()=>{setShowConfiguration(false);void startConversation();}} onOpenWorkspace={()=>{setShowConfiguration(false);setEpoch(value=>value+1);}}/>}
   {showPrompt&&<Dialog title="Prompt inspector" onClose={()=>setShowPrompt(false)}><PromptPanel preview={preview} active={active} loading={previewBusy} error={previewError}/></Dialog>}

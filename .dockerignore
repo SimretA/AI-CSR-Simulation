@@ -1,0 +1,27 @@
+# Allowlist build inputs; local secrets, exports, references, caches and Git stay out.
+**
+!Dockerfile
+!.dockerignore
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
+!backend/
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/csat_backend/
+!backend/csat_backend/**
+!shared/
+!shared/defaults.json
+**/.env
+**/.env.*
+**/__pycache__/
+**/*.pyc
+**/*.pem
+**/*.key
+**/credentials*.json
+**/*.log

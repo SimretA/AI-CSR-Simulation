@@ -67,8 +67,8 @@ try {
  await custom.getByLabel('High label', { exact: true }).fill('Concise');
  await custom.getByRole('group',{name:'Concise',exact:true}).getByRole('textbox',{name:'Prompt',exact:true}).fill('Use a short numbered list when providing multiple steps.');
  await custom.getByRole('checkbox', { name: 'Enable Browser custom dimension', exact: true }).check();
- await custom.getByText('Definitions and sources', {exact:true}).click();
- await expect(custom.getByLabel('Evidence limitations')).toBeVisible();
+ await expect(custom.getByLabel('Behavioral definition')).toHaveCount(0);
+ await expect(custom.getByLabel('Evidence limitations')).toHaveCount(0);
  await custom.getByRole('button',{name:'Move Browser custom dimension up',exact:true}).click();
  await openPrompt();
  await expect(page.getByTestId('compiled-prompt')).toContainText('Use a short numbered list');

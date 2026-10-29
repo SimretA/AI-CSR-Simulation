@@ -13,6 +13,7 @@ from .compiler import compile_configuration
 from .models import ChatRequest, ChatResponse, Compilation, Configuration, Defaults, ExportBundle, Health
 from .provider import ModelProvider, OpenAIResponsesAdapter, ProviderTimeout
 from .settings import BACKEND_ROOT, Settings, load_settings
+from .security import ChatBudget, DemoAuthMiddleware, WebsiteFiles
 
 BODY_LIMIT_BYTES = 2 * 1024 * 1024
 IMPORT_LIMIT_BYTES = 10 * 1024 * 1024
@@ -68,6 +69,8 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
     app.state.settings = settings if settings is not None else load_settings()
     app.state.provider = provider
     app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(DemoAuthMiddleware, settings=app.state.settings)
+    budget = ChatBudget(app.state.settings)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(_request, _error):
@@ -78,6 +81,17 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
     @app.exception_handler(Exception)
     async def unexpected_error(_request, _error):
         return JSONResponse(status_code=500, content={"detail": "The local server could not complete the request."})
+
+    @app.get("/healthz")
+    async def readiness():
+        return {"status": "ok"}
+
+    def bounded_compilation(configuration: Configuration):
+        compilation = compile_configuration(configuration)
+        current = app.state.settings
+        if current.demo_password and len(compilation.prompt) > current.max_prompt_characters:
+            raise HTTPException(status_code=413, detail="The compiled prompt exceeds the demo limit. Shorten the configuration.")
+        return compilation
 
     @app.get("/api/health", response_model=Health)
     async def health():
@@ -94,7 +108,7 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
 
     @app.post("/api/compile", response_model=Compilation)
     async def compile_preview(configuration: Configuration):
-        return compile_configuration(configuration)
+        return bounded_compilation(configuration)
 
     @app.post("/api/chat", response_model=ChatResponse)
     async def chat(request: ChatRequest):
@@ -103,15 +117,19 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         if len(request.message) > MAX_MESSAGE_CHARACTERS or any(len(item.content) > MAX_MESSAGE_CHARACTERS for item in request.history):
             raise HTTPException(status_code=413, detail="A message is too long. Shorten it or start a new conversation.")
         current = app.state.settings
+        if current.demo_password and sum(len(item.content) for item in request.history) + len(request.message) > current.max_history_characters:
+            raise HTTPException(status_code=413, detail="Conversation history exceeds the demo limit. Start a new conversation; no messages were truncated.")
         if not current.configured:
             raise HTTPException(status_code=503, detail="Model is not connected. Set OPENAI_API_KEY and OPENAI_MODEL in backend/.env, then restart the backend.")
         if request.requestedModel != current.model:
             raise HTTPException(status_code=409, detail="The configured model changed. Start a new conversation to use the current model.")
-        compilation = compile_configuration(request.configuration)
+        compilation = bounded_compilation(request.configuration)
         if request.fingerprint != compilation.fingerprint:
             raise HTTPException(status_code=409, detail="The configuration fingerprint does not match this snapshot. Start a new conversation.")
         adapter = app.state.provider if app.state.provider is not None else OpenAIResponsesAdapter(current)
         started = perf_counter()
+        if current.demo_password:
+            budget.acquire()
         try:
             result = await asyncio.wait_for(adapter.generate(
                 model=request.requestedModel,
@@ -125,6 +143,9 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
             raise HTTPException(status_code=504, detail="The model request timed out. You can retry this turn; no automatic retry was made.") from None
         except Exception:
             raise HTTPException(status_code=502, detail="The model request failed. Check backend configuration or retry this turn; no automatic retry was made.") from None
+        finally:
+            if current.demo_password:
+                budget.release()
         return ChatResponse(
             text=result.text,
             actualModel=result.actual_model,
@@ -140,6 +161,10 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
             if conversation.compilation != compile_configuration(conversation.configuration):
                 raise HTTPException(status_code=422, detail="An imported conversation has an inconsistent compiled snapshot. Export it again from a supported version.")
         return bundle
+
+    static_directory = BACKEND_ROOT.parent / "frontend" / "dist"
+    if static_directory.is_dir():
+        app.mount("/", WebsiteFiles(directory=static_directory, api_routes=list(app.routes)), name="website")
 
     return app
 

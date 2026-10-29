@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: ai-csr-simulation-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    numInstances: 1
+    healthCheckPath: /healthz
+    envVars:
+      - key: CSAT_DEPLOYMENT
+        value: production
+      - key: CSAT_DEMO_USERNAME
+        value: researcher
+      - key: CSAT_DEMO_PASSWORD
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
+      - key: OPENAI_TIMEOUT_SECONDS
+        value: "45"
+      - key: OPENAI_MAX_OUTPUT_TOKENS
+        value: "512"
+      - key: CSAT_CHAT_PER_MINUTE
+        value: "6"
+      - key: CSAT_CHAT_PER_DAY
+        value: "100"
+      - key: CSAT_MAX_CONCURRENT
+        value: "2"
+      - key: CSAT_MAX_PROMPT_CHARACTERS
+        value: "20000"
+      - key: CSAT_MAX_HISTORY_CHARACTERS
+        value: "20000"

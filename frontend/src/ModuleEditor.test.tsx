@@ -9,17 +9,21 @@ function Harness({runtime=false}:{runtime?:boolean}) {
  return <><ModuleEditor module={module} index={0} count={1} onChange={setModule} onMove={()=>{}} onRemove={()=>{}} /><output data-testid="state">{JSON.stringify(module)}</output></>;
 }
 describe('generic module editor', () => {
- it('keeps definitions, sources and structure collapsed while prompts can be edited',()=>{
+ it('edits conditions without exposing metadata fields and preserves metadata',()=>{
   render(<Harness/>);
+  const before=JSON.parse(screen.getByTestId('state').textContent!);
   expect(screen.getByRole('checkbox',{name:'Enable Custom module'})).toBeVisible();
   expect(screen.getByRole('combobox',{name:'Condition for Custom module'})).toBeVisible();
   fireEvent.click(screen.getByText('Edit'));
-  expect(within(screen.getByRole('group',{name:'High'})).getByLabelText('Prompt')).toBeVisible();
-  expect(screen.getByLabelText('Behavioral definition')).not.toBeVisible();
+  const prompt=within(screen.getByRole('group',{name:'High'})).getByLabelText('Prompt');
+  fireEvent.change(prompt,{target:{value:'Revised condition'}});
+  for(const label of ['Behavioral definition','Scope','Exclusions','Applicability and triggers','Evidence limitations']) {
+   expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+  }
+  const after=JSON.parse(screen.getByTestId('state').textContent!);
+  expect(after.options[0].promptText).toBe('Revised condition');
+  for(const key of ['definition','scope','exclusions','applicability','evidence']) expect(after[key]).toEqual(before[key]);
   expect(screen.getByLabelText('High key')).not.toBeVisible();
-  fireEvent.click(screen.getByText('Definitions and sources'));
-  expect(screen.getByLabelText('Behavioral definition')).toBeVisible();
-  expect(screen.getByLabelText('Evidence limitations')).toBeVisible();
  });
  it('edits arbitrary conditions, keeps selection consistent when renaming keys, and supports add/remove',()=>{
   render(<Harness/>); fireEvent.click(screen.getByText('Edit'));
