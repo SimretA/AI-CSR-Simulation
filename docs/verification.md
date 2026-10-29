@@ -1,5 +1,13 @@
 # Verification record
 
+## Approved A-default decision (2026-10-29)
+
+- Baseline: 95 backend and 36 frontend tests passed. Shipped defaults already used `promptMode: conditions`; retained that construction, shared wording and all generation settings unchanged.
+- Added eight backend cases: exact recorded A/B instruction hashes across four self-reference/competence combinations, import/snapshot equality including metadata, and shared preview/chat prompt and history transport through a seven-turn flight flow. Provider replies are hand-authored fixtures, not live behavior or evidence of consent enforcement.
+- Added five frontend cases using the real bundled defaults: fresh conversation creation and explicit defaults loading from missing/null/A/B modes, preserving the old draft and frozen conversation before creating a new snapshot. Four cases first failed on missing expanded-draft update guidance/new-conversation notice; they passed after the two UI copy changes. Existing validation, storage-full and concurrent-edit preservation tests also pass.
+- Final offline checks: `.venv/Scripts/python.exe -m pytest -q` from `backend`: **103 passed**; `npm.cmd test -- --reporter=dot` from `frontend`: **41 passed**; `npm.cmd run build`: TypeScript and production build passed. No visual layout/CSS changes; no new browser smoke run. Independent read-only review found no actionable issues.
+- Recorded premature reference disclosure was reviewed without modifying the raw result. A's selection does not establish a fix or superiority. No shared prompt revision, credentials access/change, paid calls, push or deployment in this task. Historical screening results remain in [their separate report](prompt-comparison-results.md).
+
 ## Experiment alignment revision (2026-10-29)
 
 - Read only nonsecret model/output/timeout fields from the original application's `.env`: gpt-5.6-terra / 2048 / 45. No shell overrides found. The persistent checkout has no `.env`; the original recorded backend health endpoint was unreachable, so runtime settings are not claimed verified.

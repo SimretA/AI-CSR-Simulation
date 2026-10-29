@@ -2,6 +2,8 @@
 
 A local customer-service prompt playground with a monochrome React interface and a FastAPI backend. You play the human customer; the AI plays the CSR. **Flight cancellation is the only built-in scenario.** Enable stackable modules, choose their conditions, inspect the compiled prompt, and chat in a frozen conversation. There is no evaluation or scoring functionality.
 
+New workspaces use the shorter, selected-condition prompt construction (experiment A), chosen for simplicity and maintainability. The [screening results](docs/prompt-comparison-results.md) did not establish A's superiority and apply only to the tested self-reference/competence combinations. Shared scenario and consent rules are unchanged. Existing drafts and frozen conversations are preserved: use **Menu > Load updated defaults** to save your current draft and adopt these defaults, then start a **new conversation**. Changing settings does not update an existing conversation.
+
 Run locally with your own **server-side API credentials**, or use a shared password-protected demo once its owner activates the prepared Render deployment. GitHub hosts the code; it does not automatically run the application. See [deployment setup and teammate access](docs/deployment.md).
 
 ## Requirements

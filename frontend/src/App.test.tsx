@@ -1,6 +1,8 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import bundledDefaults from '../../shared/defaults.json';
+import type { Defaults, Configuration } from './types';
 import { api, ApiError } from './api';
 import { downloadJson } from './storage';
 vi.mock('./storage',async importOriginal=>({...await importOriginal<typeof import('./storage')>(),downloadJson:vi.fn()}));
@@ -228,4 +230,51 @@ it('retains the current draft if storage fails during defaults replacement',asyn
  await screen.findByText(/Browser storage is unavailable or full/);
  expect(screen.getByLabelText('Base prompt instructions')).toHaveValue('Preserve despite full storage');
  expect(localStorage.getItem('csat-prompt-stack:v1')).toBe(before);
+});
+
+
+describe('approved condition-only defaults',()=>{
+ const defaults=bundledDefaults as Defaults;
+ const readState=()=>JSON.parse(localStorage.getItem('csat-prompt-stack:v1')!);
+ it('starts a fresh conversation from the real bundled defaults',async()=>{
+  vi.mocked(api.defaults).mockResolvedValue(defaults);
+  render(<App/>);await screen.findByText('Model not configured');
+  expect(screen.getByText('Changes apply to a new conversation.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'New conversation'}));
+  await screen.findByText('Draft matches session');
+  const saved=readState();
+  expect(saved.draft.promptMode).toBe('conditions');
+  expect(saved.conversations[0].configuration).toEqual(defaults.configuration);
+  expect(saved.conversations[0].configuration.modules).toEqual(defaults.configuration.modules);
+  expect(api.chat).not.toHaveBeenCalled();
+ });
+ it.each([undefined,null,'expanded','conditions'] as const)('preserves a saved %s draft and frozen session until explicit defaults loading',async mode=>{
+  vi.mocked(api.defaults).mockResolvedValue(defaults);
+  const oldDraft:Configuration={...structuredClone(defaults.configuration),basePrompt:'Keep my custom shared rules'};
+  if(mode===undefined)delete oldDraft.promptMode;else oldDraft.promptMode=mode;
+  const oldSession={id:'frozen-before-decision',title:'Historic',createdAt:'2026-10-29T00:00:00Z',configuration:structuredClone(oldDraft),compilation:compilation(),requestedModel:'gpt-5.6-terra',messages:[]};
+  localStorage.setItem('csat-prompt-stack:v1',JSON.stringify({schemaVersion:1,draft:oldDraft,configurations:[],conversations:[oldSession],activeId:oldSession.id}));
+  render(<App/>);await screen.findByText('Draft matches session');
+  expect(readState().draft).toEqual(oldDraft);
+  expect(readState().conversations).toEqual([oldSession]);
+  if(mode==='expanded')expect(screen.getByText(/This configuration also includes definition, scope and exclusions/)).toHaveTextContent('Load updated defaults from Menu');
+  fireEvent.click(screen.getByText('Menu',{selector:'summary'}));
+  fireEvent.click(screen.getByRole('button',{name:'Load updated defaults'}));
+  const notice=await screen.findByText(/Updated defaults loaded/);
+  expect(notice).toHaveTextContent('Settings apply to new conversations.');
+  const saved=readState();
+  expect(saved.draft).toEqual({...defaults.configuration,id:expect.any(String)});
+  expect(saved.configurations).toEqual([{...oldDraft,id:expect.any(String)}]);
+  expect(saved.configurations[0].id).not.toBe(oldDraft.id);
+  expect(saved.conversations).toEqual([oldSession]);
+  expect(saved.activeId).toBe(oldSession.id);
+  fireEvent.click(screen.getByRole('button',{name:'New conversation'}));
+  await screen.findByText('Draft matches session');
+  const after=readState();
+  expect(after.conversations).toHaveLength(2);
+  expect(after.conversations[0]).toEqual(oldSession);
+  expect(after.conversations[1].configuration).toEqual(saved.draft);
+  expect(after.conversations[1].configuration.promptMode).toBe('conditions');
+  expect(api.chat).not.toHaveBeenCalled();
+ });
 });

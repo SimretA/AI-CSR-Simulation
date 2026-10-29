@@ -1,5 +1,17 @@
 # Design decisions
 
+## Approved A default after screening (2026-10-29)
+
+Retain the shorter A construction for simplicity and maintainability. The [48-call screening](prompt-comparison-results.md) did **not** establish that A is superior. Current shipped defaults already set `promptMode: conditions`; this decision formalizes that choice without changing compiled text. For self-reference and competence language, A contains the module heading and selected condition only, excluding B's six definition/scope/exclusion blocks. Regression hashes pin all four tested combinations to the actual prompts from `1c5cba8`. Scenario facts, shared realism rules, selected instructions, model and generation settings remain unchanged. This is the exact tested A, with no post-experiment wording revision.
+
+Modules still start disabled and remain stackable and data-driven. Other modules retain their existing condition-only assembly as a product convention; the screening supplies no evidence about those untested modules. Definitions, sources and legacy metadata remain in configuration/import/export and documentation; the editor stays focused on selection and condition instructions.
+
+Existing drafts and frozen conversations are not migrated. Fresh workspaces use the shipped defaults. For saved work, **Menu > Load updated defaults** validates and saves the previous draft before replacement; storage/validation failure preserves it. Both legacy and expanded drafts now explain this route. Settings apply only when creating a new conversation from the draft. Missing/null, conditions and expanded modes retain compatibility.
+
+The recorded We/Low B reply conditionally revealed UA-9934 before consent. Existing shared rules already reserve simulated confirmation until explicit agreement; they are retained without claiming this observation is fixed by selecting A. Neutral greetings, identification matching and consent remain prompt instructions, not a server-enforced state machine. Offline scripted-provider tests cover greeting, issue, identification, options, pre-consent clarification and explicit consent followed by simulated confirmation. They verify prompt/history transport and snapshots, **not live model adherence**. No paid calls were made for this decision.
+
+Earlier sections below record the design and verification state before the screening and this decision.
+
 ## Experiment alignment review (2026-10-29)
 
 Inspected original local nonsecret settings: Terra,2048 output tokens,45 seconds. Replaced the unrelated mini-model proposal with the exact app request profile and explicit matching Render values. No original `.env` or credentials changed.48 calls are screening only; up to 40 conditionally proposed repeated calls bring the maximum to 88. Reserve $4.81 including possible cache-write premium; token-limit incompletes are operational outcomes, not behavioral failures. See prompt-comparison.md and its literal prompt example. No live calls/push/deploy.

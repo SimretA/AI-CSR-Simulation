@@ -1,0 +1,14 @@
+{
+  "source_commit": "1c5cba82bf4959a183c3c03e80c953243fb4dc58",
+  "description": "SHA-256 of the eight literal compiled instruction strings used in the authorized screening; no raw replies or credentials.",
+  "prompt_sha256": {
+    "individual-high-conditions": "2035dd08537129c607a80a7b25a9f9af5a98e8a9543da721d000ccd1b262ee00",
+    "individual-high-expanded": "d6c92f18be0a805e19c96cd1a5a2ebd579388f219550a2ad61fa0150f9d4e55b",
+    "individual-low-conditions": "25e7ff01d5e45f39cc437a45003e76f7353b17c9a329b7aa517e31cf8f21bb6a",
+    "individual-low-expanded": "d270260c8127aab20581411f501dc42cdce9707fa996794bdeb62f95ef25ce31",
+    "collective-high-conditions": "03ba000514c4bdfc85624e6e068127ba7faf4fa4dbd71de38b359b94d7497f00",
+    "collective-high-expanded": "f777b3055ec9cc25c852578061b184534c2dcd4a4c1e07f532d67d5d13b46ebc",
+    "collective-low-conditions": "98fd21e4a84f3e1e16ca5c3aa08bbec869ba494c1232f0962d88d09474da8731",
+    "collective-low-expanded": "4bf0d75394da5722a701084c64bcd8dc0cb7ae5be294a425877cc8f871f75c29"
+  }
+}

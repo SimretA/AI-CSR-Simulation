@@ -114,7 +114,7 @@ export default function App() {
    const warning=persist({schemaVersion:1,draft:nextDraft,configurations:nextConfigurations,conversations:controller.getSnapshot().conversations,activeId:controller.getSnapshot().activeId});
    if(warning)throw new Error(warning);
    setConfigurations(nextConfigurations);setDraft(nextDraft);
-   setNotice('Updated defaults loaded. Your previous draft is in Saved configurations; existing conversations are unchanged.');
+   setNotice('Updated defaults loaded. Settings apply to new conversations. Your previous draft is in Saved configurations; existing conversations are unchanged.');
   } catch(error){if(!abort.signal.aborted&&mounted.current)setNotice(errorText(error));}
   finally{if(!abort.signal.aborted&&mounted.current)setSaveBusy(false);}
  };
