@@ -7,9 +7,10 @@ vi.mock('./storage',async importOriginal=>({...await importOriginal<typeof impor
 import { configuration, compilation, deferred } from './test/fixtures';
 import { createModule } from './configuration';
 import type { Configuration } from './types';
-vi.mock('./api',async importOriginal=>({...await importOriginal<typeof import('./api')>(),api:{defaults:vi.fn(),health:vi.fn(),compile:vi.fn(),chat:vi.fn(),validate:vi.fn()}}));
+vi.mock('./api',async importOriginal=>({...await importOriginal<typeof import('./api')>(),api:{defaults:vi.fn(),health:vi.fn(),compile:vi.fn(),chat:vi.fn(),validate:vi.fn(),session:vi.fn(),login:vi.fn(),logout:vi.fn(),participantSessions:vi.fn(),createParticipantSession:vi.fn(),participantSessionDetail:vi.fn(),revokeParticipantSession:vi.fn(),participantView:vi.fn(),participantChat:vi.fn()}}));
 beforeEach(()=>{
  localStorage.clear();
+ vi.mocked(api.session).mockResolvedValue({authRequired:false,role:'researcher'});
  vi.mocked(api.defaults).mockResolvedValue({configuration:{...configuration(),modules:[createModule(0)]},scenarios:[configuration().scenario]});
  vi.mocked(api.health).mockResolvedValue({status:'ok',configured:false,apiKeyPresent:false,requestedModel:null,providerVerified:false});
  vi.mocked(api.compile).mockImplementation(async c=>({...compilation(),prompt:c.basePrompt,sections:[{id:'base',label:'Base prompt',text:c.basePrompt}]}));

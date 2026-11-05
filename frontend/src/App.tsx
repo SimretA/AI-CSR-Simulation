@@ -11,12 +11,19 @@ import { Dialog } from './Dialog';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { ConfigurationDialog } from './ConfigurationDialog';
 import { SplitDivider, useStackWidth } from './SplitDivider';
-import type { Compilation, Configuration, Conversation, Defaults, ExportBundle, Health } from './types';
+import { LoginScreen } from './LoginScreen';
+import { ParticipantChat, ParticipantLinkRequired } from './ParticipantChat';
+import { ParticipantSessionsDialog } from './ParticipantSessionsDialog';
+import { ObservationDialog } from './ObservationDialog';
+import type { ViewMode } from './viewMode';
+import type { Compilation, Configuration, Defaults, ExportBundle, Health, SessionInfo } from './types';
 
-export type ViewMode='researcher'|'participant';
-/** Participant view hides prompt configuration; it is an interface separation, not an authorization boundary. */
-export default function App({mode='researcher'}:{mode?:ViewMode}={}) {
+/** Researcher workspace (sign-in required when the backend has a password) or the participant chat for a server-side session token. */
+export default function App({mode='researcher',participantToken=null}:{mode?:ViewMode;participantToken?:string|null}={}) {
  const participant=mode==='participant';
+ const [session,setSession]=useState<SessionInfo|null>(null);
+ const [showSessions,setShowSessions]=useState(false);
+ const [showObservation,setShowObservation]=useState(false);
  const [stackWidth,setStackWidth]=useStackWidth();
  const workspace=useRef<HTMLElement>(null);
  const [controller]=useState(()=>new ChatController({chat:api.chat}));
@@ -50,8 +57,13 @@ export default function App({mode='researcher'}:{mode?:ViewMode}={}) {
  const active=chat.conversations.find(c=>c.id===chat.activeId);
  useEffect(()=>{
   mounted.current=true;const abort=new AbortController();setBootError(null);
+  if(participant)return()=>{mounted.current=false;abort.abort();};
   void (async()=>{
    try {
+    const info=await api.session(abort.signal);
+    if(abort.signal.aborted)return;
+    setSession(info);
+    if(info.authRequired&&!info.role)return; // The sign-in screen takes over; nothing else is requested until a session exists.
     const [initial,status]=await Promise.all([api.defaults(abort.signal),api.health(abort.signal)]);
     if(abort.signal.aborted)return;
     setDefaults(initial);setHealth(status);
@@ -71,7 +83,7 @@ export default function App({mode='researcher'}:{mode?:ViewMode}={}) {
    } catch(error) {if(!abort.signal.aborted)setBootError(errorText(error));}
   })();
   return()=>{mounted.current=false;abort.abort();creation.current?.abort();importing.current?.abort();saving.current?.abort();controller.dispose();};
- },[controller,epoch]);
+ },[controller,epoch,participant]);
  useEffect(()=>{
   if(!draft||participant)return;
   const abort=new AbortController();setPreviewBusy(true);setPreview(null);setPreviewError(null);
@@ -141,12 +153,14 @@ export default function App({mode='researcher'}:{mode?:ViewMode}={}) {
   finally{if(!abort.signal.aborted&&mounted.current)setImportBusy(false);}
  };
  const refreshHealth=()=>setShowConfiguration(true);
- if(participant)return <ParticipantApp draft={draft} defaults={defaults} health={health} bootError={bootError} storageWarning={storageWarning} notice={notice} active={active} conversations={chat.conversations} waiting={chat.waiting} newBusy={newBusy} controller={controller} onRetryBoot={()=>setEpoch(value=>value+1)} onNew={()=>void startConversation()} onNotice={setNotice}/>;
+ const signOut=async()=>{controller.cancel();try{await api.logout();}catch{/* The reload below re-checks the session either way. */}if(mounted.current){setDraft(null);setEpoch(value=>value+1);}};
+ if(participant)return participantToken?<ParticipantChat token={participantToken}/>:<ParticipantLinkRequired/>;
+ if(session?.authRequired&&!session.role)return <div className="app"><header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>CSAT Prompt Stack Playground</h1></a></header><LoginScreen onSignedIn={()=>setEpoch(value=>value+1)}/></div>;
  return <div className={'app '+(chatOnly?'chat-only':'')}>
   <header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>CSAT Prompt Stack Playground</h1></a>
    <div className="header-tools"><button className={'connection '+(health?.configured?'configured':'')} aria-label="Check configuration status" onClick={refreshHealth}><span className="status-dot" aria-hidden="true"/>{health?.configured?'Configured (untested)':health?'Model not configured':'Check configuration'}</button>
     <button className="button secondary" onClick={()=>setShowPrompt(true)} disabled={!draft}>View Prompt</button>
-    {draft&&<WorkspaceMenu onLoadDefaults={()=>void loadUpdatedDefaults()} draft={draft} configurations={configurations} saveBusy={saveBusy} importBusy={importBusy} chatOnly={chatOnly} onChange={changeDraft} onSave={()=>void saveConfiguration()} onLoad={value=>{setDraft({...clone(value),id:newId()});setNotice('Saved configuration loaded into the draft.');}} onExport={exportData} onImport={()=>inputFile.current?.click()} onChatOnly={()=>setChatOnly(value=>!value)} onRefresh={()=>void refreshHealth()} onAddRuntime={()=>changeDraft({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1,'runtime')]})}/>}
+    {draft&&<WorkspaceMenu onLoadDefaults={()=>void loadUpdatedDefaults()} draft={draft} configurations={configurations} saveBusy={saveBusy} importBusy={importBusy} chatOnly={chatOnly} onChange={changeDraft} onSave={()=>void saveConfiguration()} onLoad={value=>{setDraft({...clone(value),id:newId()});setNotice('Saved configuration loaded into the draft.');}} onExport={exportData} onImport={()=>inputFile.current?.click()} onChatOnly={()=>setChatOnly(value=>!value)} onRefresh={()=>void refreshHealth()} authRequired={session?.authRequired===true} onSignOut={()=>void signOut()} onParticipantSessions={()=>setShowSessions(true)} onObserve={()=>setShowObservation(true)} onAddRuntime={()=>changeDraft({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1,'runtime')]})}/>}
    </div></header>
   {storageWarning&&<div className="global-notice"><Notice kind="warning">{storageWarning} <button className="text-button" onClick={()=>exportData(true)}>Export all data</button></Notice></div>}
   {notice&&<div className="global-notice"><Notice>{notice}<button className="dismiss" aria-label="Dismiss notification" onClick={()=>setNotice(null)}>×</button></Notice></div>}
@@ -156,33 +170,15 @@ export default function App({mode='researcher'}:{mode?:ViewMode}={}) {
    <main id="main" className="workspace" data-panel={panel} ref={workspace} style={{'--stack-width':stackWidth+'px'} as CSSProperties}>
     <StackPanel draft={draft} defaults={defaults} onChange={changeDraft}/>
     {!chatOnly&&<SplitDivider width={stackWidth} onChange={setStackWidth} container={workspace}/>}
-    <ChatPanel scenario={draft.scenario} draftChanged={Boolean(active&&JSON.stringify(active.configuration)!==JSON.stringify(draft))} active={active} conversations={chat.conversations} waiting={chat.waiting} health={health} newBusy={newBusy} onNew={()=>void startConversation()} onSwitch={id=>{creation.current?.abort();setNewBusy(false);controller.switchTo(id);}} onSend={text=>{void controller.send(text).catch(error=>setNotice(errorText(error)));}} onRetry={()=>{void controller.retry().catch(error=>setNotice(errorText(error)));}} onCancel={controller.cancel} onRefresh={()=>void refreshHealth()}/>
+    <ChatPanel scenario={draft.scenario} draftChanged={Boolean(active&&JSON.stringify(active.configuration)!==JSON.stringify(draft))} active={active} conversations={chat.conversations} waiting={chat.waiting} health={health} newBusy={newBusy} onNew={()=>void startConversation()} onSwitch={id=>{creation.current?.abort();setNewBusy(false);controller.switchTo(id);}} onSend={text=>{void controller.send(text).catch(error=>setNotice(errorText(error)));}} onRetry={()=>{void controller.retry().catch(error=>setNotice(errorText(error)));}} onCancel={controller.cancel} onRefresh={()=>void refreshHealth()} onObserve={()=>setShowObservation(true)}/>
 
    </main>
    <footer className="app-footer"><span>Exploratory workspace / Behavior not validated</span></footer>
   </>}
   {showConfiguration&&<ConfigurationDialog onClose={()=>setShowConfiguration(false)} onStatus={setHealth} workspaceReady={Boolean(draft)} starting={newBusy} onStart={()=>{setShowConfiguration(false);void startConversation();}} onOpenWorkspace={()=>{setShowConfiguration(false);setEpoch(value=>value+1);}}/>}
   {showPrompt&&<Dialog title="Prompt inspector" onClose={()=>setShowPrompt(false)}><PromptPanel preview={preview} active={active} loading={previewBusy} error={previewError}/></Dialog>}
+  {showSessions&&draft&&<ParticipantSessionsDialog draft={draft} onClose={()=>setShowSessions(false)}/>}
+  {showObservation&&<ObservationDialog active={active} onClose={()=>setShowObservation(false)}/>}
   <input ref={inputFile} className="sr-only" type="file" accept=".json,application/json" aria-label="Import JSON export" onChange={e=>{const file=e.target.files?.[0];if(file)void importFile(file);e.target.value='';}}/>
- </div>;
-}
-
-interface ParticipantProps {
- draft:Configuration|null; defaults:Defaults|null; health:Health|null; bootError:string|null; storageWarning:string|null; notice:string|null;
- active:Conversation|undefined; conversations:Conversation[]; waiting:boolean; newBusy:boolean;
- controller:ChatController; onRetryBoot:()=>void; onNew:()=>void; onNotice:(notice:string|null)=>void;
-}
-/** Participant-facing shell: case information and the chat only. Configuration, prompts, conditions and model metadata are not rendered. */
-function ParticipantApp({draft,defaults,health,bootError,storageWarning,notice,active,conversations,waiting,newBusy,controller,onRetryBoot,onNew,onNotice}:ParticipantProps) {
- const unavailable='The chat service is unavailable right now. Please tell the researcher.';
- return <div className="app chat-only participant-view">
-  <header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>Customer Service Chat</h1></a></header>
-  {storageWarning&&<div className="global-notice"><Notice kind="warning">This browser could not save the session. Please tell the researcher before closing this page.</Notice></div>}
-  {notice&&<div className="global-notice"><Notice>{notice}<button className="dismiss" aria-label="Dismiss notification" onClick={()=>onNotice(null)}>×</button></Notice></div>}
-  {bootError?<main className="loading-screen" id="main"><h2>Chat unavailable</h2><p>{unavailable}</p><button className="button primary" onClick={onRetryBoot}>Try again</button></main>:!draft||!defaults?<main className="loading-screen" id="main"><div className="loading-line"/><p>Opening the chat…</p></main>:
-   <main id="main" className="workspace">
-    <ChatPanel participant scenario={draft.scenario} draftChanged={false} active={active} conversations={conversations} waiting={waiting} health={health} newBusy={newBusy} onNew={onNew} onSwitch={id=>controller.switchTo(id)} onSend={text=>{void controller.send(text).catch(()=>onNotice(unavailable));}} onRetry={()=>{void controller.retry().catch(()=>onNotice(unavailable));}} onCancel={controller.cancel} onRefresh={()=>{}}/>
-   </main>}
-  <footer className="app-footer"><span>Simulated customer service conversation</span></footer>
  </div>;
 }

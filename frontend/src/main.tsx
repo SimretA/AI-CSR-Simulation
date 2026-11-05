@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { viewModeFor } from './viewMode';
+import { routeFor } from './viewMode';
 import './styles.css';
-createRoot(document.getElementById('root')!).render(<App mode={viewModeFor(window.location)}/>);
+const route=routeFor(window.location);
+createRoot(document.getElementById('root')!).render(<App mode={route.mode} participantToken={route.token}/>);

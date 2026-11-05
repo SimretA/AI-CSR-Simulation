@@ -24,6 +24,6 @@ ENV PATH="/app/backend/.venv/bin:$PATH" CSAT_STATIC_DIR=/app/frontend/dist PORT=
 EXPOSE 8000
 RUN useradd --create-home --uid 10001 app && chown -R app:app /app
 USER app
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD python -c "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8000')+'/api/health',timeout=4)"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD python -c "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8000')+'/healthz',timeout=4)"
 # Render injects PORT; bind every interface inside the container.
 CMD ["sh", "-c", "exec uvicorn csat_backend.app:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log --proxy-headers --forwarded-allow-ips='*'"]
