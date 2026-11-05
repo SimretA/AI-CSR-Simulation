@@ -51,10 +51,11 @@ powershell -NoProfile -File .\scripts\Start.ps1 -OpenBrowser
 The launcher waits for both services and the API proxy, prints their URLs, and opens the frontend. Defaults are:
 
 - Frontend: <http://127.0.0.1:5173>
-- Backend health: <http://127.0.0.1:8000/api/health>
-- API schema: <http://127.0.0.1:8000/docs>
+- Backend: <http://127.0.0.1:8030>
+- Backend health check: <http://127.0.0.1:8030/healthz>
+- API schema: <http://127.0.0.1:8030/docs>
 
-It reuses verified services from this clone, remembers ports, and selects free alternatives when starting a fresh pair. **Use the printed URLs** if defaults are occupied. Runtime records and logs stay in ignored `.run/launchers/`.
+It reuses verified services from this clone and selects free alternatives when starting a fresh pair; a port with any existing listener is never shared with another application. **Use the printed URLs** if defaults are occupied. The Vite dev proxy targets `CSAT_API_TARGET`, which the launcher sets to the chosen backend port (fallback `http://127.0.0.1:8030` in `frontend/vite.config.ts`). The production container keeps binding `$PORT` (see `docs/deployment.md`). Runtime records and logs stay in ignored `.run/launchers/`.
 
 To stop, including after closing the launcher window:
 

@@ -1,5 +1,5 @@
 param(
-    [ValidateRange(1024, 65400)][int]$BackendPort = 8000,
+    [ValidateRange(1024, 65400)][int]$BackendPort = 8030,
     [ValidateRange(1024, 65400)][int]$FrontendPort = 5173,
     [switch]$OpenBrowser
 )
@@ -26,8 +26,9 @@ try {
     $frontends=@($services | Where-Object Role -eq 'frontend')
     $backendPorts=@($backends.Port | Sort-Object -Unique)
     if ($backendPorts.Count -gt 1 -or $frontends.Count -gt 1) { throw 'Multiple project service instances exist. Use Stop CSAT, then Start CSAT.' }
-    $apiPort=if ($backends.Count) { $backends[0].Port } elseif ($record.backendPort -and -not $PSBoundParameters.ContainsKey('BackendPort')) { [int]$record.backendPort } else { $BackendPort }
-    $uiPort=if ($frontends.Count) { $frontends[0].Port } elseif ($record.frontendPort -and -not $PSBoundParameters.ContainsKey('FrontendPort')) { [int]$record.frontendPort } else { $FrontendPort }
+    # Ports come from running project services or the requested defaults. A stale record never pins a fresh pair to old ports.
+    $apiPort=if ($backends.Count) { $backends[0].Port } else { $BackendPort }
+    $uiPort=if ($frontends.Count) { $frontends[0].Port } else { $FrontendPort }
     if ($frontends.Count) {
         $frontend=$frontends[0].Process
         if (-not $record -or $record.frontendPid -ne $frontend.ProcessId -or $record.frontendPort -ne $uiPort -or

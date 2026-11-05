@@ -34,7 +34,7 @@ function Get-CsatListenerOwners($Port) {
     if ($script:mode -eq 'foreign') { return 999 }
     return 202
 }
-function Invoke-RestMethod { $script:httpCalls++; [pscustomobject]@{status='ok'} }
+function Invoke-RestMethod([string]$Uri) { $script:httpCalls++; if ($Uri -like '*/healthz') { [pscustomobject]@{status='ok'} } else { [pscustomobject]@{authRequired=$false;role='researcher'} } }
 function Invoke-WebRequest { $script:httpCalls++; [pscustomobject]@{StatusCode=200} }
 $options=@{BackendPort=8010;FrontendPort=5180;BackendProcess=$script:backend;FrontendProcess=$script:frontend;TimeoutSeconds=1;PollMilliseconds=10}
 Wait-CsatReady @options
