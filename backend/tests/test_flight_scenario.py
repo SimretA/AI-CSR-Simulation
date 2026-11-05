@@ -53,3 +53,24 @@ def test_private_fields_are_accepted_but_never_compiled(configuration):
         result = client.post('/api/compile', json=configuration)
     assert result.status_code == 200
     assert 'PRIVATE SENTINEL' not in result.json()['prompt']
+
+
+def test_reordered_flight_modules_reach_the_provider_in_display_order():
+    """The instructions sent to the model follow the module order, matching the View Prompt preview."""
+    provider = FakeProvider()
+    with client_for(provider) as client:
+        config = client.get('/api/defaults').json()['configuration']
+        by_id = {m['id']: m for m in config['modules']}
+        by_id['problem-solving-competence'].update(enabled=True, selectedOption='high')
+        by_id['emotional-language'].update(enabled=True, selectedOption='high')
+        assert by_id['problem-solving-competence']['order'] < by_id['emotional-language']['order']
+        by_id['emotional-language']['order'], by_id['problem-solving-competence']['order'] = 0, 2
+        by_id['self-reference']['order'] = 1
+        compiled = client.post('/api/compile', json=config).json()
+        assert [s['id'] for s in compiled['sections']] == ['base', 'scenario', 'module:emotional-language', 'module:problem-solving-competence']
+        response = client.post('/api/chat', json=chat_body(config, compiled))
+    assert response.status_code == 200
+    instructions = provider.calls[0][1]
+    assert instructions == compiled['prompt']
+    assert instructions.index('Module: Emotional language') < instructions.index('Module: Competence language')
+    assert instructions.startswith('=== Base Prompt ===')

@@ -2,8 +2,10 @@ import type { ChatRequest, ChatResponse, Compilation, Configuration, Defaults, E
 export class ApiError extends Error {
  constructor(message:string, public readonly status:number, public readonly backendResponded=false){super(message);this.name='ApiError';}
 }
+/** Same-origin by default. VITE_CSAT_API_BASE (build time) points a separately hosted frontend at the API origin. */
+export const API_BASE=(import.meta.env.VITE_CSAT_API_BASE??'').replace(/\/+$/,'');
 export async function request<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T> {
- const response=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',headers:body===undefined?undefined:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal});
+ const response=await fetch(API_BASE+'/api/'+path,{method:body===undefined?'GET':'POST',headers:body===undefined?undefined:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal});
  if(!response.ok) {
   let detail:unknown;try { detail=(await response.json() as {detail?:unknown}).detail; } catch { /* A non-JSON failure uses the safe fallback below. */ }
   throw new ApiError(typeof detail==='string'&&detail.length<2000?detail:response.status===422?'The configuration is invalid. Check required fields, option keys, and delay ranges.':response.status===413?'This request exceeds a limit. Export your work and start a new conversation.':'The local API could not complete this request. Check the backend and retry manually.',response.status, response.headers.get('content-type')?.includes('application/json')===true&&typeof detail==='string');

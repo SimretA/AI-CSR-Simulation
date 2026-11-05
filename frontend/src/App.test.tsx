@@ -6,6 +6,7 @@ import { downloadJson } from './storage';
 vi.mock('./storage',async importOriginal=>({...await importOriginal<typeof import('./storage')>(),downloadJson:vi.fn()}));
 import { configuration, compilation, deferred } from './test/fixtures';
 import { createModule } from './configuration';
+import type { Configuration } from './types';
 vi.mock('./api',async importOriginal=>({...await importOriginal<typeof import('./api')>(),api:{defaults:vi.fn(),health:vi.fn(),compile:vi.fn(),chat:vi.fn(),validate:vi.fn()}}));
 beforeEach(()=>{
  localStorage.clear();
@@ -228,4 +229,28 @@ it('retains the current draft if storage fails during defaults replacement',asyn
  await screen.findByText(/Browser storage is unavailable or full/);
  expect(screen.getByLabelText('Base prompt instructions')).toHaveValue('Preserve despite full storage');
  expect(localStorage.getItem('csat-prompt-stack:v1')).toBe(before);
+});
+
+describe('prompt order follows the displayed module order',()=>{
+ const sectionsFor=(c:Configuration)=>[{id:'base',label:'Base Prompt',text:c.basePrompt},{id:'scenario',label:'Scenario',text:c.scenario.facts},...[...c.modules].filter(m=>m.enabled).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)).map(m=>({id:'module:'+m.id,label:m.name,text:m.options.find(o=>o.key===m.selectedOption)!.promptText!}))];
+ it('recompiles the draft with the new order, shows it in View Prompt, and freezes it into a new conversation',async()=>{
+  const competence={...createModule(0),id:'competence',name:'Competence language',enabled:true};
+  const emotional={...createModule(1),id:'emotional',name:'Emotional language',enabled:true};
+  vi.mocked(api.defaults).mockResolvedValue({configuration:{...configuration(),modules:[competence,emotional]},scenarios:[configuration().scenario]});
+  vi.mocked(api.compile).mockImplementation(async c=>{const sections=sectionsFor(c);return {...compilation(),prompt:sections.map(s=>'=== '+s.label+' ===\n'+s.text).join('\n\n'),sections,fingerprint:'fp-'+sections.map(s=>s.id).join('>')};});
+  render(<App/>);await screen.findByText('Model not configured');
+  await waitFor(()=>expect(api.compile).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('button',{name:'Move Emotional language up'}));
+  await waitFor(()=>{const last=vi.mocked(api.compile).mock.calls.at(-1)![0];expect(last.modules.map(m=>[m.id,m.order])).toEqual([['emotional',0],['competence',1]]);});
+  fireEvent.click(screen.getByRole('button',{name:'View Prompt'}));
+  const headings=()=>within(screen.getByTestId('compiled-prompt')).getAllByRole('heading',{level:3}).map(h=>h.textContent!.replace(/^\d+/,''));
+  await waitFor(()=>expect(headings()).toEqual(['Base Prompt','Scenario','Emotional language','Competence language']));
+  fireEvent.click(screen.getByRole('button',{name:'Close Prompt inspector'}));
+  fireEvent.click(screen.getByRole('button',{name:'New conversation'}));
+  await screen.findByText('Draft matches session');
+  const saved=JSON.parse(localStorage.getItem('csat-prompt-stack:v1')!);
+  expect(saved.conversations[0].compilation.sections.map((s:{id:string})=>s.id)).toEqual(['base','scenario','module:emotional','module:competence']);
+  expect(saved.draft.modules.map((m:{id:string;order:number})=>[m.id,m.order])).toEqual([['emotional',0],['competence',1]]);
+  expect(api.chat).not.toHaveBeenCalled();
+ });
 });

@@ -1,0 +1,26 @@
+# Render Blueprint: one Docker web service hosts the API and the built frontend on a single public URL.
+# Create it from the Render dashboard with "New > Blueprint" pointing at this repository, then set the
+# two secret environment variables (sync: false) in the service's Environment tab.
+# See docs/deployment.md for the full procedure and the split (static site + API) alternative.
+services:
+  - type: web
+    name: csat-prompt-stack
+    runtime: docker
+    plan: free            # Free instances sleep after ~15 minutes idle; the first request then takes up to a minute.
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false        # Secret: enter it in the Render dashboard. Never commit it.
+      - key: OPENAI_MODEL
+        sync: false        # Exact model identifier the key can access, e.g. the one used locally.
+      - key: OPENAI_TIMEOUT_SECONDS
+        value: "90"        # 1-120. Reasoning models can exceed the local default of 45 seconds.
+      - key: OPENAI_MAX_OUTPUT_TOKENS
+        value: "2048"      # 16-8192; includes reasoning tokens for reasoning models.
+      - key: CSAT_STATIC_DIR
+        value: /app/frontend/dist
+      # CSAT_CORS_ORIGINS is intentionally unset: the frontend is same-origin in this layout.

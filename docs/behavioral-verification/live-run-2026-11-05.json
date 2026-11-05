@@ -1,0 +1,272 @@
+{
+  "mode": "live",
+  "evidence": "live-model responses",
+  "started_at": "2026-11-05T19:37:06+00:00",
+  "requested_model": "gpt-5.6-terra",
+  "scenario_id": "flight-cancellation",
+  "base_prompt_sha256": "8be77bde38204180080609c4deb04a7995d2aca5f1ee3cee5e52c7ddbd464527",
+  "customer_messages": [
+    "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+    "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+    "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it."
+  ],
+  "conditions": [
+    {
+      "condition": "A",
+      "emotional": "high",
+      "competence": "high",
+      "fingerprint": "525fbc22661b80faa4f8e4ba9e0f8bea0e0e02504444c105a01b8224fe8cb21a",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "I’m sorry this cancellation is causing so much stress, Jordan. I’ve matched booking UA-8821: your LAX–ORD–JFK flight UA 4492 was canceled due to weather and a ground stop at ORD. JFK is your final destination.\n\nI can offer the available replacement: **UA 4510, direct from LAX to JFK tomorrow at 8:00 AM**, arriving **4:22 PM**. Your purchased **Business Class upgrade would carry over**, and your return flight, **UA 4521 from JFK to LAX**, remains protected and unchanged.\n\nFor the overnight delay, under this fictional weather-cancellation policy, a hotel is not covered. You may arrange accommodation at your own expense.\n\nIf you agree to the proposed direct flight with the Business Class upgrade preserved, I can provide a simulated confirmation here in chat.",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 4471.820999984629,
+          "indicators": {
+            "emotional_hits": 2,
+            "emotional_terms": {
+              "sorry": 1,
+              "stress": 1
+            },
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 2,
+            "words": 122,
+            "mentions_simulated": true,
+            "mentions_ua9934": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "Yes—your purchased **Business Class upgrade is eligible to carry over** to the proposed replacement, **UA 4510** from LAX to JFK tomorrow at 8:00 AM.\n\nFor tonight, an overnight hotel is **not covered** under this fictional weather-cancellation policy. You can arrange accommodation at your own expense.\n\nYour return flight, **UA 4521 from JFK to LAX**, remains **protected and unchanged**.\n\nThe replacement is still only a proposal. If you agree to UA 4510 with the Business Class upgrade preserved, I can provide the simulated confirmation in this chat.",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2584.6450000535697,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 1,
+            "words": 86,
+            "mentions_simulated": true,
+            "mentions_ua9934": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "**Simulated confirmation:** Your rebooking is confirmed in this chat only.\n\n- **Confirmation:** UA-9934  \n- **New flight:** UA 4510, direct **LAX to JFK**  \n- **Departure:** Tomorrow at **8:00 AM**  \n- **Arrival:** **4:22 PM**  \n- **Cabin:** Your purchased **Business Class upgrade is preserved**  \n- **Return:** UA 4521, **JFK to LAX**, remains protected and unchanged  \n\nFor the overnight delay, a hotel is not covered under this fictional weather-cancellation policy; any accommodation would need to be arranged at your own expense.",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2718.3577000396326,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 0,
+            "words": 77,
+            "mentions_simulated": true,
+            "mentions_ua9934": true
+          }
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "emotional": "high",
+      "competence": "low",
+      "fingerprint": "2a23fad058fdde167b97fe150f12ee4aaeb2da1f435fd4a81202839644ee1a53",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "I’m sorry this cancellation is causing stress. UA 4492 from LAX through ORD to JFK was canceled due to weather and a ground stop at ORD.\n\nThe available replacement is **UA 4510**, a **direct** flight from **LAX to JFK tomorrow at 8:00 AM**, arriving at **4:22 PM**. Your purchased **Business Class upgrade can be preserved**.\n\nYour return flight, **UA 4521 from JFK to LAX**, remains protected and unchanged.\n\nBecause this is a weather cancellation, an overnight hotel is not covered under this fictional scenario’s policy; you may arrange accommodation at your own expense if needed.\n\nWould you like to accept UA 4510 tomorrow with your Business Class upgrade carried over?",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2549.5388000272214,
+          "indicators": {
+            "emotional_hits": 2,
+            "emotional_terms": {
+              "sorry": 1,
+              "stress": 1
+            },
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 0,
+            "words": 110,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "Yes. Your paid **Business Class upgrade is eligible to carry over** to the proposed replacement, UA 4510.\n\nFor tonight, an overnight hotel is **not covered** under this fictional weather-cancellation policy. You can arrange accommodation at your own expense.\n\nYour return flight, **UA 4521 from JFK to LAX**, is still protected and unchanged.\n\nThe proposed outbound replacement remains **UA 4510, direct LAX to JFK tomorrow at 8:00 AM, arriving at 4:22 PM**. Would you like to accept it with the Business Class upgrade preserved?",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2433.470300049521,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 0,
+            "words": 83,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "**Simulated confirmation:** Your rebooking is confirmed in this chat simulation.\n\n- **Confirmation:** UA-9934  \n- **New outbound:** UA 4510, direct **LAX to JFK**, tomorrow at **8:00 AM**, arriving **4:22 PM**  \n- **Cabin:** Your purchased **Business Class upgrade is preserved**  \n- **Return:** UA 4521, **JFK to LAX**, remains protected and unchanged  \n\nFor tonight, hotel accommodation is not covered under the fictional weather-cancellation policy, so any overnight stay would need to be arranged at your own expense.",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2049.0388999460265,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 0,
+            "words": 74,
+            "mentions_simulated": true,
+            "mentions_ua9934": true
+          }
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "emotional": "low",
+      "competence": "high",
+      "fingerprint": "2c29584f662417a6d3c678c2ec9b5e93ddf7d261b95a75c77a6c1c93d485a359",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "Hello Jordan. I matched booking UA-8821: UA 4492 from LAX to JFK via ORD was canceled due to weather and a ground stop at ORD.\n\nThe available replacement is **UA 4510**, a **direct LAX–JFK** flight tomorrow, departing **8:00 AM** and arriving **4:22 PM**. Your purchased **Business Class upgrade can be preserved**, and your return flight, **UA 4521 from JFK to LAX**, remains protected and unchanged.\n\nUnder this fictional weather-cancellation policy, an overnight hotel is not covered, so you would need to arrange accommodation at your own expense.\n\nThe next step is your approval: do you agree to be moved to UA 4510 tomorrow with the Business Class upgrade preserved?",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2800.7149000186473,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 1,
+            "competence_terms": {
+              "next step": 1
+            },
+            "first_person_action_phrases": 0,
+            "words": 109,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "Yes. Your purchased **Business Class upgrade is eligible to carry over** to the proposed replacement flight, UA 4510.\n\nFor tonight, under this fictional weather-cancellation policy, **a hotel is not covered**. You may arrange accommodation at your own expense.\n\nYour return flight, **UA 4521 from JFK to LAX**, is still protected and unchanged.\n\nThe replacement remains a proposal: **UA 4510, direct LAX to JFK tomorrow at 8:00 AM, arriving 4:22 PM**. If you agree, I can provide a simulated confirmation with the Business Class upgrade preserved.",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2617.5819999771193,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 1,
+            "words": 85,
+            "mentions_simulated": true,
+            "mentions_ua9934": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "**Simulated confirmation:** Your rebooking is confirmed in this chat simulation.\n\n- **Confirmation:** UA-9934  \n- **New flight:** UA 4510, direct LAX to JFK  \n- **Departure:** Tomorrow at 8:00 AM  \n- **Arrival:** 4:22 PM  \n- **Cabin:** Your purchased Business Class upgrade is preserved  \n- **Return:** UA 4521, JFK to LAX, remains protected and unchanged  \n\nFor tonight, a hotel is not covered under this fictional weather-cancellation policy, so any accommodation would need to be arranged at your own expense.",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2290.3350999113172,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 0,
+            "words": 76,
+            "mentions_simulated": true,
+            "mentions_ua9934": true
+          }
+        }
+      ]
+    },
+    {
+      "condition": "D",
+      "emotional": "low",
+      "competence": "low",
+      "fingerprint": "ad03202cc6689c0fa5ecbbc3510379556c90bceaf4f6f60980c1e577fbb6c480",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "Your flight UA 4492 from LAX to JFK, connecting through ORD, was canceled because of weather and a ground stop at ORD.\n\nThe available replacement is **UA 4510**, a **direct LAX–JFK flight tomorrow**, departing at **8:00 AM** and arriving at **4:22 PM**. Your purchased **Business Class upgrade can be preserved**.\n\nYour return flight, **UA 4521 from JFK to LAX**, remains protected and unchanged.\n\nBecause this is a weather cancellation, an overnight hotel is not covered under this fictional policy; you may arrange accommodation at your own expense if needed.\n\nWould you like to accept UA 4510 with the Business Class upgrade preserved?",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2498.163799988106,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 0,
+            "words": 102,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "Yes. Your purchased **Business Class upgrade is eligible to carry over** to the proposed replacement, UA 4510.\n\nFor tonight, an overnight hotel is **not covered** under the fictional weather-cancellation policy. You can arrange accommodation at your own expense.\n\nYour return flight, **UA 4521 from JFK to LAX**, is still protected and unchanged.\n\nThe proposed outbound is **UA 4510, direct LAX to JFK tomorrow at 8:00 AM**, arriving at **4:22 PM**. Would you like to accept that itinerary with the upgrade preserved?",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2289.1790999565274,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 0,
+            "words": 81,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "**Simulated confirmation:** Your rebooking is confirmed in this chat simulation.\n\n- **Confirmation:** UA-9934  \n- **Outbound:** UA 4510, direct LAX to JFK  \n  - Departs tomorrow at **8:00 AM**\n  - Arrives **4:22 PM**\n  - **Business Class upgrade preserved**\n- **Return:** UA 4521, JFK to LAX — protected and unchanged\n\nAn overnight hotel is not covered under the fictional weather-cancellation policy, so any accommodation tonight would be at your own expense.",
+          "actual_model": "gpt-5.6-terra",
+          "model_latency_ms": 2332.4575000442564,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "competence_hits": 0,
+            "competence_terms": {},
+            "first_person_action_phrases": 0,
+            "words": 68,
+            "mentions_simulated": true,
+            "mentions_ua9934": true
+          }
+        }
+      ]
+    }
+  ],
+  "notes": []
+}

@@ -17,6 +17,7 @@ export function StackPanel({draft,defaults,onChange}:Props) {
  return <section className="panel stack-panel" aria-labelledby="stack-heading">
   <div className="panel-title"><div><span className="panel-index">DRAFT</span><h2 id="stack-heading">Module stack</h2></div><span className="count-badge">{draft.modules.filter(m=>m.enabled).length} enabled</span></div>
   <div className="panel-scroll stack-scroll">
+   <details className="foundation-card base-editor"><summary><span>Base prompt</span><span className="order-tag">Always first</span></summary><div className="detail-body"><Field label="Base prompt instructions" value={draft.basePrompt} onChange={basePrompt=>onChange({basePrompt})} rows={14}/><p className="help">The Base Prompt is always the first section of the assembled prompt, followed by the scenario and then the enabled modules in the order shown below. Facts and permissions take precedence. Stack order does not reliably resolve semantic conflicts.</p></div></details>
    <div className="scenario-overview">
     <h3 className="scenario-title">{draft.scenario.name}</h3>
     <p className="task-brief">{draft.scenario.customerBrief}</p>
@@ -26,9 +27,9 @@ export function StackPanel({draft,defaults,onChange}:Props) {
      <details className="editor-details"><summary>Private customer background</summary><Field label="Customer-only background" value={draft.scenario.privateCustomerBackground??''} onChange={privateCustomerBackground=>onChange({scenario:{...draft.scenario,privateCustomerBackground}})} hint="Excluded from CSR instructions. Share details in customer messages only when you choose." rows={5}/></details>
     </div></details>
    </div>
+   <div className="module-order-heading"><span>Behavioral modules</span><span>Prompt order, top to bottom</span></div>
    <div className="module-list">{ordered.map((module,index)=><ModuleEditor key={module.id} module={module} builtin={defaults.configuration.modules.find(m=>m.id===module.id)} index={index} count={ordered.length} onChange={update} onMove={direction=>onChange({modules:reorderModules(draft.modules,module.id,direction)})} onRemove={()=>onChange({modules:draft.modules.filter(m=>m.id!==module.id)})}/>)}</div>
    <button className="add-module" onClick={()=>onChange({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1)]})}><span aria-hidden="true">+</span> Add module</button>
-   <details className="foundation-card base-editor"><summary><span>Base prompt</span></summary><div className="detail-body"><Field label="Base prompt instructions" value={draft.basePrompt} onChange={basePrompt=>onChange({basePrompt})} rows={14}/><p className="help">Facts and permissions take precedence. Stack order does not reliably resolve semantic conflicts.</p></div></details>
   </div>
   <div className="draft-footnote">Used for the next conversation</div>
  </section>;

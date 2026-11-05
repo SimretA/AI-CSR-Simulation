@@ -74,3 +74,27 @@ def test_runtime_ranges_and_ambiguous_capability_rejected(configuration, runtime
     configuration["modules"].append(duplicate)
     with pytest.raises(ValidationError):
         Configuration.model_validate(configuration)
+
+
+def test_module_order_field_controls_prompt_assembly_with_base_prompt_first(configuration):
+    """Reordering modules changes the assembled prompt; the base prompt and scenario always lead."""
+    competence = copy.deepcopy(configuration["modules"][0])
+    competence.update(id="competence", name="Competence language", order=0)
+    competence["options"][0]["promptText"] = "COMPETENCE INSTRUCTION"
+    emotional = copy.deepcopy(configuration["modules"][0])
+    emotional.update(id="emotional", name="Emotional language", order=1)
+    emotional["options"][0]["promptText"] = "EMOTIONAL INSTRUCTION"
+    configuration["modules"] = [competence, emotional]
+    before = compile_raw(configuration)
+    assert [section.id for section in before.sections] == ["base", "scenario", "module:competence", "module:emotional"]
+    assert before.prompt.index("COMPETENCE INSTRUCTION") < before.prompt.index("EMOTIONAL INSTRUCTION")
+    # Move emotional language above competence language, exactly as the editor's up arrow does.
+    competence["order"], emotional["order"] = 1, 0
+    after = compile_raw(configuration)
+    assert [section.id for section in after.sections] == ["base", "scenario", "module:emotional", "module:competence"]
+    assert after.prompt.index("EMOTIONAL INSTRUCTION") < after.prompt.index("COMPETENCE INSTRUCTION")
+    assert after.prompt.startswith("=== Base Prompt ===\n" + configuration["basePrompt"])
+    assert after.sections[0].text == configuration["basePrompt"]
+    assert after.fingerprint != before.fingerprint
+    # Module content is untouched by reordering: the sections differ only in position.
+    assert sorted(section.text for section in after.sections) == sorted(section.text for section in before.sections)

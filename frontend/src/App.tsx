@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { api, errorText } from './api';
 import { ChatController, createConversation } from './chat';
 import { clone, createModule, newId, reviseConfiguration } from './configuration';
@@ -10,9 +10,15 @@ import { PromptPanel } from './PromptPanel';
 import { Dialog } from './Dialog';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { ConfigurationDialog } from './ConfigurationDialog';
-import type { Compilation, Configuration, Defaults, ExportBundle, Health } from './types';
+import { SplitDivider, useStackWidth } from './SplitDivider';
+import type { Compilation, Configuration, Conversation, Defaults, ExportBundle, Health } from './types';
 
-export default function App() {
+export type ViewMode='researcher'|'participant';
+/** Participant view hides prompt configuration; it is an interface separation, not an authorization boundary. */
+export default function App({mode='researcher'}:{mode?:ViewMode}={}) {
+ const participant=mode==='participant';
+ const [stackWidth,setStackWidth]=useStackWidth();
+ const workspace=useRef<HTMLElement>(null);
  const [controller]=useState(()=>new ChatController({chat:api.chat}));
  const chat=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
  const [defaults,setDefaults]=useState<Defaults|null>(null);
@@ -67,11 +73,11 @@ export default function App() {
   return()=>{mounted.current=false;abort.abort();creation.current?.abort();importing.current?.abort();saving.current?.abort();controller.dispose();};
  },[controller,epoch]);
  useEffect(()=>{
-  if(!draft)return;
+  if(!draft||participant)return;
   const abort=new AbortController();setPreviewBusy(true);setPreview(null);setPreviewError(null);
   const timer=setTimeout(()=>{void api.compile(draft,abort.signal).then(value=>{if(!abort.signal.aborted){setPreview(value);setPreviewBusy(false);}}).catch(error=>{if(!abort.signal.aborted){setPreviewError(errorText(error));setPreviewBusy(false);}});},300);
   return()=>{clearTimeout(timer);abort.abort();};
- },[draft]);
+ },[draft,participant]);
  useEffect(()=>{
   if(!saveReady||!draft)return;
   setStorageWarning(persist({schemaVersion:1,draft,configurations,conversations:chat.conversations,activeId:chat.activeId}));
@@ -135,6 +141,7 @@ export default function App() {
   finally{if(!abort.signal.aborted&&mounted.current)setImportBusy(false);}
  };
  const refreshHealth=()=>setShowConfiguration(true);
+ if(participant)return <ParticipantApp draft={draft} defaults={defaults} health={health} bootError={bootError} storageWarning={storageWarning} notice={notice} active={active} conversations={chat.conversations} waiting={chat.waiting} newBusy={newBusy} controller={controller} onRetryBoot={()=>setEpoch(value=>value+1)} onNew={()=>void startConversation()} onNotice={setNotice}/>;
  return <div className={'app '+(chatOnly?'chat-only':'')}>
   <header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>CSAT Prompt Stack Playground</h1></a>
    <div className="header-tools"><button className={'connection '+(health?.configured?'configured':'')} aria-label="Check configuration status" onClick={refreshHealth}><span className="status-dot" aria-hidden="true"/>{health?.configured?'Configured (untested)':health?'Model not configured':'Check configuration'}</button>
@@ -146,8 +153,9 @@ export default function App() {
   {previewError&&<div className="global-notice"><Notice kind="error">Draft could not compile: {previewError} Review your module conditions or scenario details.</Notice></div>}
   {bootError?<main className="loading-screen" id="main"><h2>Start the local API to open the workspace</h2><p>{bootError}</p><p>The frontend expects the backend at the configured API proxy target.</p><button className="button primary" onClick={()=>setEpoch(value=>value+1)}>Retry connection</button></main>:!draft||!defaults?<main className="loading-screen" id="main"><div className="loading-line"/><p>Opening the research workspace…</p></main>:<>
    <nav className="mobile-tabs" aria-label="Workspace panels">{(['stack','chat'] as const).map(key=><button key={key} aria-current={panel===key?'page':undefined} onClick={()=>setPanel(key)}>{key==='stack'?'Draft modules':'Conversation'}</button>)}</nav>
-   <main id="main" className="workspace" data-panel={panel}>
+   <main id="main" className="workspace" data-panel={panel} ref={workspace} style={{'--stack-width':stackWidth+'px'} as CSSProperties}>
     <StackPanel draft={draft} defaults={defaults} onChange={changeDraft}/>
+    {!chatOnly&&<SplitDivider width={stackWidth} onChange={setStackWidth} container={workspace}/>}
     <ChatPanel scenario={draft.scenario} draftChanged={Boolean(active&&JSON.stringify(active.configuration)!==JSON.stringify(draft))} active={active} conversations={chat.conversations} waiting={chat.waiting} health={health} newBusy={newBusy} onNew={()=>void startConversation()} onSwitch={id=>{creation.current?.abort();setNewBusy(false);controller.switchTo(id);}} onSend={text=>{void controller.send(text).catch(error=>setNotice(errorText(error)));}} onRetry={()=>{void controller.retry().catch(error=>setNotice(errorText(error)));}} onCancel={controller.cancel} onRefresh={()=>void refreshHealth()}/>
 
    </main>
@@ -156,5 +164,25 @@ export default function App() {
   {showConfiguration&&<ConfigurationDialog onClose={()=>setShowConfiguration(false)} onStatus={setHealth} workspaceReady={Boolean(draft)} starting={newBusy} onStart={()=>{setShowConfiguration(false);void startConversation();}} onOpenWorkspace={()=>{setShowConfiguration(false);setEpoch(value=>value+1);}}/>}
   {showPrompt&&<Dialog title="Prompt inspector" onClose={()=>setShowPrompt(false)}><PromptPanel preview={preview} active={active} loading={previewBusy} error={previewError}/></Dialog>}
   <input ref={inputFile} className="sr-only" type="file" accept=".json,application/json" aria-label="Import JSON export" onChange={e=>{const file=e.target.files?.[0];if(file)void importFile(file);e.target.value='';}}/>
+ </div>;
+}
+
+interface ParticipantProps {
+ draft:Configuration|null; defaults:Defaults|null; health:Health|null; bootError:string|null; storageWarning:string|null; notice:string|null;
+ active:Conversation|undefined; conversations:Conversation[]; waiting:boolean; newBusy:boolean;
+ controller:ChatController; onRetryBoot:()=>void; onNew:()=>void; onNotice:(notice:string|null)=>void;
+}
+/** Participant-facing shell: case information and the chat only. Configuration, prompts, conditions and model metadata are not rendered. */
+function ParticipantApp({draft,defaults,health,bootError,storageWarning,notice,active,conversations,waiting,newBusy,controller,onRetryBoot,onNew,onNotice}:ParticipantProps) {
+ const unavailable='The chat service is unavailable right now. Please tell the researcher.';
+ return <div className="app chat-only participant-view">
+  <header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>Customer Service Chat</h1></a></header>
+  {storageWarning&&<div className="global-notice"><Notice kind="warning">This browser could not save the session. Please tell the researcher before closing this page.</Notice></div>}
+  {notice&&<div className="global-notice"><Notice>{notice}<button className="dismiss" aria-label="Dismiss notification" onClick={()=>onNotice(null)}>×</button></Notice></div>}
+  {bootError?<main className="loading-screen" id="main"><h2>Chat unavailable</h2><p>{unavailable}</p><button className="button primary" onClick={onRetryBoot}>Try again</button></main>:!draft||!defaults?<main className="loading-screen" id="main"><div className="loading-line"/><p>Opening the chat…</p></main>:
+   <main id="main" className="workspace">
+    <ChatPanel participant scenario={draft.scenario} draftChanged={false} active={active} conversations={conversations} waiting={waiting} health={health} newBusy={newBusy} onNew={onNew} onSwitch={id=>controller.switchTo(id)} onSend={text=>{void controller.send(text).catch(()=>onNotice(unavailable));}} onRetry={()=>{void controller.retry().catch(()=>onNotice(unavailable));}} onCancel={controller.cancel} onRefresh={()=>{}}/>
+   </main>}
+  <footer className="app-footer"><span>Simulated customer service conversation</span></footer>
  </div>;
 }

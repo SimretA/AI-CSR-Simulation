@@ -5,7 +5,9 @@ from time import perf_counter
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -68,6 +70,9 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
     app.state.settings = settings if settings is not None else load_settings()
     app.state.provider = provider
     app.add_middleware(BodyLimitMiddleware)
+    if app.state.settings.cors_origins:
+        # Only needed when the frontend is served from another origin (split deployment). Added last, so it wraps the body limit.
+        app.add_middleware(CORSMiddleware, allow_origins=list(app.state.settings.cors_origins), allow_methods=["GET", "POST"], allow_headers=["Content-Type"], max_age=600)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(_request, _error):
@@ -140,6 +145,23 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
             if conversation.compilation != compile_configuration(conversation.configuration):
                 raise HTTPException(status_code=422, detail="An imported conversation has an inconsistent compiled snapshot. Export it again from a supported version.")
         return bundle
+
+    static_dir = app.state.settings.static_dir
+    if static_dir is not None:
+        # Single-service deployment: the API also serves the built frontend. API routes above take precedence;
+        # every other path returns index.html so client routes such as /participant survive a refresh.
+        root = static_dir.resolve()
+        if (root / "assets").is_dir():
+            app.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        async def frontend(path: str):
+            if path == "api" or path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="Unknown API route.")
+            candidate = (root / path).resolve() if path else root
+            if path and candidate.is_file() and candidate.is_relative_to(root):
+                return FileResponse(candidate)
+            return HTMLResponse((root / "index.html").read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
 
     return app
 

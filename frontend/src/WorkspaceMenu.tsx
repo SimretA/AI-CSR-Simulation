@@ -31,6 +31,8 @@ export function WorkspaceMenu(props: Props) {
    <div className="menu-divider"/>
    <button onClick={()=>action(props.onAddRuntime)}>Add runtime delay module</button>
    <button onClick={()=>action(props.onChatOnly)} aria-pressed={props.chatOnly}>{props.chatOnly?'Show workspace':'Chat-only view'}</button>
+   <a className="menu-link" href="/participant" target="_blank" rel="noopener">Open participant view</a>
+   <p className="help">The participant view at /participant uses the current draft saved in this browser and hides all configuration. It is an interface separation, not an access control.</p>
    <button onClick={()=>action(props.onRefresh)}>Check configuration</button>
    <p className="help">Exploratory conditions; behavior is not validated. Data stays in this browser until exported.</p>
   </div>
