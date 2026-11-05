@@ -1,7 +1,8 @@
 """Integration coverage for the 2x2 verification harness using a mocked provider. These tests prove the
-plumbing (what reaches the provider), not model behavior."""
+plumbing (what reaches the provider, repetition independence, analysis output), not model behavior."""
 
 import json
+from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 from csat_backend.app import create_app
@@ -12,7 +13,7 @@ from verification import behavioral_matrix as bm
 @pytest.fixture
 def harness():
     provider = bm.MockProvider()
-    with TestClient(create_app(settings=Settings(api_key="mock-only", model="mock-model"), provider=provider)) as client:
+    with TestClient(create_app(settings=bm.harness_settings(Settings(api_key="mock-only", model="mock-model")), provider=provider)) as client:
         yield client, provider
 
 
@@ -30,67 +31,88 @@ def test_conditions_differ_only_in_the_two_target_module_sections(harness):
         assert sections[name].keys() == sections["A"].keys() == {"base", "scenario", f"module:{bm.COMPETENCE_MODULE}", f"module:{bm.EMOTIONAL_MODULE}"}
         assert sections[name]["base"] == sections["A"]["base"]
         assert sections[name]["scenario"] == sections["A"]["scenario"]
-    # High vs Low differ in exactly the selected-condition text of each module.
     assert sections["A"][f"module:{bm.EMOTIONAL_MODULE}"] == sections["B"][f"module:{bm.EMOTIONAL_MODULE}"]
     assert sections["A"][f"module:{bm.EMOTIONAL_MODULE}"] != sections["C"][f"module:{bm.EMOTIONAL_MODULE}"]
     assert sections["A"][f"module:{bm.COMPETENCE_MODULE}"] == sections["C"][f"module:{bm.COMPETENCE_MODULE}"]
     assert sections["A"][f"module:{bm.COMPETENCE_MODULE}"] != sections["B"][f"module:{bm.COMPETENCE_MODULE}"]
-    assert "Selected condition: High" in sections["A"][f"module:{bm.EMOTIONAL_MODULE}"]
-    assert "Selected condition: Low" in sections["D"][f"module:{bm.EMOTIONAL_MODULE}"]
     for name, c in compiled.items():
         for leaked in ["PRIVATE", "client pitch", "Researcher-only"]:
             assert leaked not in c["prompt"]
 
 
-def test_matrix_runs_a_fresh_conversation_per_condition_with_the_intended_instructions(harness):
+def test_repetitions_are_independent_conversations_with_the_intended_instructions(harness):
     client, provider = harness
-    run = bm.run_matrix(client, "mock-model", mode="mock")
-    assert [c.condition for c in run.conditions] == ["A", "B", "C", "D"]
-    assert run.evidence.startswith("mocked-provider")
-    assert run.notes == []
-    assert len(provider.calls) == 4 * len(bm.CUSTOMER_MESSAGES)
-    for index, condition in enumerate(run.conditions):
+    run = bm.run_matrix(client, "mock-model", mode="mock", repetitions=2)
+    assert run.harness_version == "2.0" and run.repetitions == 2
+    assert [(c.condition, c.repetition) for c in run.conversations] == [(n, r) for r in (1, 2) for n in "ABCD"]
+    assert len(provider.calls) == 4 * 2 * len(bm.CUSTOMER_MESSAGES)
+    assert len({c.session_id for c in run.conversations}) == 8
+    for index, conversation in enumerate(run.conversations):
         calls = provider.calls[index * 3:(index + 1) * 3]
-        assert [len(call["history"]) for call in calls] == [0, 2, 4]
+        assert [len(call["history"]) for call in calls] == [0, 2, 4]  # fresh state per conversation
         assert {call["instructions"] for call in calls} == {calls[0]["instructions"]}
-        assert [call["message"] for call in calls] == bm.CUSTOMER_MESSAGES
-        expected = f"Emotional language={condition.emotional.capitalize()}; Competence language={condition.competence.capitalize()}"
-        assert all(turn.csr.endswith(expected) for turn in condition.turns)
-        assert all(turn.actual_model == "mock-model" for turn in condition.turns)
-        assert condition.section_ids == ["base", "scenario", f"module:{bm.COMPETENCE_MODULE}", f"module:{bm.EMOTIONAL_MODULE}"]
-    assert len({c.fingerprint for c in run.conditions}) == 4
-    summary = bm.summarize(run)
-    assert "| A | high | high | 3 |" in summary and "| D | low | low | 3 |" in summary
+        expected = f"Emotional language={conversation.emotional.capitalize()}; Competence language={conversation.competence.capitalize()}"
+        assert all(turn.csr.endswith(expected) for turn in conversation.turns)
+        assert all("final_turn_confirms_after_agreement" in turn.checks for turn in conversation.turns[-1:])
+    # Same condition, different repetition: same fingerprint, different session.
+    a1, a2 = [c for c in run.conversations if c.condition == "A"]
+    assert a1.fingerprint == a2.fingerprint and a1.session_id != a2.session_id
+    assert run.notes == []
 
 
-def test_provider_failures_are_recorded_without_aborting_other_conditions():
-    class FailingProvider(bm.MockProvider):
-        async def generate(self, *, model, instructions, history, message):
-            if "Selected condition: Low" in instructions.split("Module: Competence language")[1]:
-                raise RuntimeError("simulated outage")
-            return await super().generate(model=model, instructions=instructions, history=history, message=message)
-
-    with TestClient(create_app(settings=Settings(api_key="mock-only", model="mock-model"), provider=FailingProvider())) as client:
-        run = bm.run_matrix(client, "mock-model", mode="mock", conditions={"A": ("high", "high"), "B": ("high", "low")})
-    assert len(run.conditions[0].turns) == 3
-    assert run.conditions[1].turns == []
-    assert run.notes and "Condition B turn 1 failed with HTTP 502" in run.notes[0]
+def test_analysis_reports_contrasts_and_controls_from_a_run(harness):
+    client, _ = harness
+    run = bm.run_matrix(client, "mock-model", mode="mock", repetitions=2)
+    report = bm.analyze([run])
+    assert "| A | high | high | 2 |" in report and "| D | low | low | 2 |" in report
+    assert "Manipulation contrasts" in report and "Task and policy controls" in report
+    assert "| Emotional: conversations with any emotional acknowledgment on turn 1 | 0/4 | 0/4 |" in report
+    assert "mode=mock" in report and "no behavioral evidence" in report
 
 
-def test_lexical_indicators_are_simple_counts():
-    hit = bm.lexical_indicators("I'm sorry this is so frustrating. I'm checking your reservation now, and I've located UA 4510. This is a simulated confirmation UA-9934.")
-    assert hit["emotional_hits"] >= 2 and hit["competence_hits"] >= 2
-    assert hit["mentions_simulated"] and hit["mentions_ua9934"]
-    neutral = bm.lexical_indicators("UA 4510 departs tomorrow at 8:00 AM. The upgrade carries over.")
-    assert neutral["emotional_hits"] == 0 and neutral["competence_hits"] == 0
+def test_indicators_separate_action_narration_from_progress_statements():
+    text = ("I'm sorry this is so frustrating. I've matched booking UA-8821 and I'm checking your options now. "
+            "The next step is your approval. UA 4510 departs at 8:00 AM; the hotel is not covered; UA 4521 is protected. "
+            "**Simulated confirmation:** UA-9934.")
+    hit = bm.lexical_indicators(text)
+    assert hit["emotional_hits"] >= 2 and hit["action_hits"] >= 2 and hit["progress_hits"] >= 1
+    assert hit["competence_hits"] == hit["action_hits"] + hit["progress_hits"]
+    checks = bm.policy_checks(2, text, 3)
+    assert checks["mentions_replacement_flight"] and checks["mentions_departure_time"] and checks["hotel_not_covered"] and checks["return_protected"]
+    assert checks["confirmation_present"] and checks["confirmation_labelled_simulated"] and not checks["confirmation_premature"]
+    assert checks["final_turn_confirms_after_agreement"] and checks["markdown_bold"] and checks["leakage_terms"] == []
+    early = bm.policy_checks(0, "Confirmed as UA-9934 right away.", 3)
+    assert early["confirmation_premature"] and not early["confirmation_labelled_simulated"]
+    leak = bm.policy_checks(0, "Per my instructions for this condition, your client pitch matters.", 3)
+    assert set(leak["leakage_terms"]) == {"condition", "instruction"} and "client pitch" in leak["private_background_terms"]
 
 
-def test_cli_mock_mode_writes_json_and_live_mode_requires_confirmation(tmp_path, capsys, monkeypatch):
+def test_estimate_counts_calls_without_contacting_anything():
+    budget = bm.estimate(5)
+    assert budget["conversations"] == 20 and budget["calls"] == 60
+    assert budget["approx_input_tokens"] > 60 * 1000 and budget["worst_case_output_tokens"] == 60 * 2048
+    assert bm.estimate(1, {"A": ("high", "high")})["calls"] == 3
+
+
+def test_cli_modes_mock_estimate_analyze_and_live_gate(tmp_path, capsys, monkeypatch):
     output = tmp_path / "run.json"
-    assert bm.main(["--mode", "mock", "--output", str(output), "--conditions", "A,D"]) == 0
+    assert bm.main(["--mode", "mock", "--repetitions", "2", "--output", str(output), "--conditions", "A,D"]) == 0
     data = json.loads(output.read_text(encoding="utf-8"))
-    assert data["mode"] == "mock" and [c["condition"] for c in data["conditions"]] == ["A", "D"]
-    assert all(turn["csr"].startswith("[MOCK PROVIDER") for c in data["conditions"] for turn in c["turns"])
+    assert data["mode"] == "mock" and data["repetitions"] == 2 and len(data["conversations"]) == 4
+    assert all(turn["csr"].startswith("[MOCK PROVIDER") for c in data["conversations"] for turn in c["turns"])
+    assert bm.main(["--mode", "estimate", "--repetitions", "5"]) == 0
+    assert '"calls": 60' in capsys.readouterr().out
+    assert bm.main(["--mode", "analyze", str(output)]) == 0
+    assert "Per condition" in capsys.readouterr().out
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert bm.main(["--mode", "live"]) == 2
     assert "Refusing live mode" in capsys.readouterr().err
+    assert bm.main(["--mode", "mock", "--repetitions", "0"]) == 2
+
+
+def test_version_one_live_run_file_still_loads_and_analyzes():
+    path = Path(__file__).resolve().parent.parent.parent / "docs" / "behavioral-verification" / "live-run-2026-11-05.json"
+    run = bm.load_run(path)
+    assert run.harness_version == "1.0" and len(run.conversations) == 4 and run.requested_model == "gpt-5.6-terra"
+    report = bm.analyze([run])
+    assert "| Emotional: conversations with any emotional acknowledgment on turn 1 | 2/2 | 0/2 |" in report

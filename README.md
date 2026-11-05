@@ -94,11 +94,17 @@ If an older scenario or definition appears, use **Menu > Load updated defaults**
 
 Current **competence language** varies explicit wording about competence, actions, and task progress. High makes these explicit; Low uses plainer wording with less narration. Both must provide equally complete, accurate, helpful assistance using the same facts, options, permissions, and consent rules. Low must not withhold solutions or deliberately fail. This is a provisional, unvalidated contrast.
 
-## Researcher view and participant view
+## Researcher sign-in, participant links and observations
 
-The root URL is the researcher view described above. **/participant** (also `?view=participant`) is a simplified participant view for role-playing studies: it shows only the customer brief, the customer-only background, and the chat with Start conversation / Send controls. It hides the Base prompt, modules, condition selections and labels, prompt inspector, model configuration, fingerprints, Response details and debugging metadata. Starting a conversation there freezes the draft currently saved in this browser, so the researcher configures the condition in the researcher view, then opens **Menu > Open participant view** (same browser profile and origin) for the participant. Conversations started by participants appear afterwards in the researcher view's conversation list with their frozen condition.
+When `CSAT_RESEARCHER_PASSWORD` is set (always on the shared deployment), the workspace and every data endpoint require a researcher sign-in: enter the team password once and the backend sets an HttpOnly session cookie; **Menu > Sign out** ends it. Locally, leave the password blank. The server also enforces rolling limits on paid model calls (see [docs/deployment.md](docs/deployment.md)); when a limit is hit the chat shows a "Too many requests" notice with no retry until the window passes.
 
-This is an interface separation, not a secure authorization boundary: the participant view is not separately authenticated, the shared draft and conversations remain in the browser's local storage, and the chat request still carries the frozen configuration to the backend exactly as the researcher view does. Do not edit the draft in another tab during a participant session, because both views write the same local-storage record.
+**Menu > Participant sessions…** freezes the current draft on the server and returns a link of the form `/participant/<code>`. Whoever opens the link sees only the customer brief, the customer-only background and the chat; the condition, prompt, model and metadata stay on the server, and the link cannot read or change them. Links expire after 24 hours by default, stop at their message limit, and can be revoked; the dialog downloads transcripts as import-compatible JSON. Sessions live in server memory and vanish on restart.
+
+**Record observation** (chat header) or **Menu > Observation record…** opens a form pre-filled with the active conversation's test ID, model, scenario, both language conditions and the compiled module order; researchers add expected and observed behavior, a success rating, unexpected behavior and notes. Records stay in the browser and export as CSV or JSON. See [docs/team-testing-guide.md](docs/team-testing-guide.md).
+
+## Participant view (legacy note)
+
+`/participant` without a code only explains that a personal link is required. The Phase 1 browser-storage participant mode was replaced by the server-side sessions above, so participants no longer share the researcher's local storage.
 
 ## Data and limitations
 
@@ -154,6 +160,6 @@ Browser checks use fresh contexts and intercept chat requests; screenshots/test 
 
 ## Deployment and behavioral verification
 
-For the shared test deployment on Render (one Docker service that serves the API and the built frontend), see [docs/deployment.md](docs/deployment.md); `docker build -t csat-prompt-stack:local .` builds the same image locally. Behavioral verification of the Emotional language x Competence language conditions uses `backend/verification/behavioral_matrix.py` (mock mode for plumbing checks; live mode makes paid model calls and requires `--confirm-paid-calls`). Procedure, results and limitations are in [docs/behavioral-verification.md](docs/behavioral-verification.md).
+For the shared test deployment on Render (one Docker service that serves the API and the built frontend), see [docs/deployment.md](docs/deployment.md); `docker build -t csat-prompt-stack:local .` builds the same image locally. Behavioral verification of the Emotional language x Competence language conditions uses `backend/verification/behavioral_matrix.py` (mock mode for plumbing checks; live mode makes paid model calls and requires `--confirm-paid-calls`). Procedure, results and limitations are in [docs/behavioral-verification.md](docs/behavioral-verification.md). Team members testing the shared deployment should follow [docs/team-testing-guide.md](docs/team-testing-guide.md).
 
 The flight scenario adapts [VC-CSR-training's flight cancellation source at revision d61daa8](https://github.com/cmu-teleperformance-research/VC-CSR-training/blob/d61daa878ec4fc5cacf5c05986ef819e1ea777b2/backend/prompts/scenarios/flight_cancellation.txt) for a human customer and AI CSR. Policies are fictional, not statements of current airline rules. [Design decisions](docs/design-decisions.md) explain the adaptation and snapshot compatibility. [Module evidence](docs/module-evidence.md) retains academic citations and limitations; supplied PDFs and private research documents are not distributed. See also the [API contract](docs/api-contract.md) and [optional manual observations](docs/manual-behavior-check.md).
