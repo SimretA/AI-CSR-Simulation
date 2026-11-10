@@ -6,6 +6,7 @@ from time import perf_counter
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -140,6 +141,10 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
             if conversation.compilation != compile_configuration(conversation.configuration):
                 raise HTTPException(status_code=422, detail="An imported conversation has an inconsistent compiled snapshot. Export it again from a supported version.")
         return bundle
+
+    frontend_dist = BACKEND_ROOT.parent / "frontend" / "dist"
+    if frontend_dist.is_dir():
+        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
 
     return app
 
