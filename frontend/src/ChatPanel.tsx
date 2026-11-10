@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { Conversation, Health, Timing, Scenario } from './types';
 import { unresolvedTurn } from './chat';
 import { Notice } from './fields';
-interface Props {scenario:Scenario;draftChanged:boolean;active:Conversation|undefined;conversations:Conversation[];waiting:boolean;health:Health|null;newBusy:boolean;onNew:()=>void;onSwitch:(id:string|null)=>void;onSend:(message:string)=>void;onRetry:()=>void;onCancel:()=>void;onRefresh:()=>void}
+interface Props {scenario:Scenario;draftChanged:boolean;active:Conversation|undefined;conversations:Conversation[];waiting:boolean;health:Health|null;newBusy:boolean;onNew:()=>void;onSwitch:(id:string|null)=>void;onSend:(message:string)=>void;onRetry:()=>void;onCancel:()=>void;onRefresh:()=>void;onObserve?:()=>void}
 const seconds=(ms:number)=>(ms/1000).toFixed(2)+' s';
-export function ChatPanel({scenario,draftChanged,active,conversations,waiting,health,newBusy,onNew,onSwitch,onSend,onRetry,onCancel,onRefresh}:Props) {
+export function ChatPanel({scenario,draftChanged,active,conversations,waiting,health,newBusy,onNew,onSwitch,onSend,onRetry,onCancel,onRefresh,onObserve}:Props) {
  const [message,setMessage]=useState('');const bottom=useRef<HTMLDivElement>(null);const form=useRef<HTMLFormElement>(null);
  useEffect(()=>{setMessage('');},[active?.id]);
  useEffect(()=>{bottom.current?.scrollIntoView?.({block:'end',behavior:'smooth'});},[active?.messages.length,active?.id,waiting]);
@@ -13,7 +13,7 @@ export function ChatPanel({scenario,draftChanged,active,conversations,waiting,he
  const sendable=Boolean(active&&configured&&!waiting&&!unresolved&&!newBusy);
  const enabled=active?.configuration.modules.filter(m=>m.enabled).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id))??[];
  return <section className="panel chat-panel" aria-labelledby="chat-heading">
-  <div className="panel-title"><div><span className="panel-index">{active?'ACTIVE CONVERSATION':'CHAT'}</span><h2 id="chat-heading">Conversation</h2></div><button className="button primary small" onClick={onNew} disabled={newBusy}>{newBusy?'Creating snapshot…':'New conversation'}</button></div>
+  <div className="panel-title"><div><span className="panel-index">{active?'ACTIVE CONVERSATION':'CHAT'}</span><h2 id="chat-heading">Conversation</h2></div><div className="chat-title-actions">{active&&onObserve&&<button className="button secondary small" onClick={onObserve}>Record observation</button>}<button className="button primary small" onClick={onNew} disabled={newBusy}>{newBusy?'Creating snapshot…':'New conversation'}</button></div></div>
   <div className="chat-top"><label className="conversation-picker"><span className="sr-only">Conversation history</span><select value={active?.id??''} onChange={e=>onSwitch(e.target.value||null)}><option value="">Select a conversation</option>{[...conversations].reverse().map(c=><option key={c.id} value={c.id}>{c.title} · {new Date(c.createdAt).toLocaleString()}</option>)}</select></label>
    {!active&&<div className="active-context"><h3>{scenario.name}</h3><p className="task-brief">{scenario.customerBrief}</p></div>}
    {active&&<div className="active-context">

@@ -1,3 +1,35 @@
+# Verification record
+
+## Phase 2: GitHub integration, access protection, team testing, expanded harness: 2026-11-05 (America/New_York)
+
+| Check | Result |
+| --- | --- |
+| Backend regression suite | 98 passed: Phase 1 suites plus `test_auth.py` (session cookie, throttle, fail-closed settings), `test_participants.py` (server-side sessions, isolation, revocation, transcript export), `test_limits.py` (rolling budgets, per-client throttle, concurrency, prompt cap) and the v2 harness tests |
+| Frontend suite | 61 passed in 9 files: Phase 1 suites plus `auth.test.tsx` (sign-in gate, sign-out), rewritten `participant.test.tsx` (token route, server-side chat, sessions dialog), `observations.test.tsx` (prefill, CSV, record/export) |
+| Type check / production build | `npm run typecheck` and `npm run build` passed |
+| Docker image | Built from the branch. Protected container (`CSAT_REQUIRE_AUTH=true`, temporary password): `/healthz` 200 public; `/api/health`, `/api/defaults`, `/api/compile`, `/api/chat`, `/api/participant-sessions` 401 anonymous; wrong password 401; correct password sets `csat_session` HttpOnly SameSite=lax; health 200 with cookie; participant link returns case data only, chat without a model 503 with a participant-safe message, configuration injection 422, bad token 404; sign-out invalidates; the password never appeared in any response. Unprotected container: existing routing checks unchanged |
+| Headless Microsoft Edge against the container | `scripts/ui-tasks-smoke.mjs` with password: 4 groups passed (sign-in gate and cookie flags; reordering; resizable split; participant sessions created from the draft, opened in a fresh unauthenticated context, nothing hidden leaked, refresh keeps the transcript, sign-out). Without password: `browser-smoke.mjs` 8 groups, `configuration-smoke.mjs` 5 groups, `ui-tasks-smoke.mjs` 3 groups passed. Provider calls from browser checks: zero |
+| Behavioral harness | Mock mode with 5 repetitions: 20 conversations, 60 mocked calls, no failures; estimate mode: 60 calls, about 122k input tokens. **No live calls were made in Phase 2** |
+| Public Render URL | **Not deployed.** No Render credentials were available; code-side protections are complete and container-verified. Owner steps in docs/deployment.md |
+| GitHub | Branch `feature/phase2-secure-deployment` created from `main` in a separate clone; see the final report for commit SHAs and push/PR status |
+
+Not changed: `shared/defaults.json`, module prompt texts, the provider adapter, launcher scripts, `backend/.env`.
+
+## UI tasks, Render deployment and behavioral harness: 2026-11-05 (America/New_York)
+
+| Check | Result |
+| --- | --- |
+| Backend regression suite | 67 passed (`backend/.venv/Scripts/python.exe -m pytest -q`): existing 55 plus module-order assembly, reordered flight modules reaching the provider in display order, deployment settings/CORS/static serving, and the 2x2 harness with a mocked provider |
+| Frontend suite | 50 passed in 7 files (`npm test`): existing 36 plus StackPanel reordering (arrows, disabled ends, preserved settings), App prompt-order flow (recompile, View Prompt order, frozen conversation order), split divider (clamping, keyboard, pointer, persistence), view-mode routing, participant view (hidden controls, configured condition sent to backend, unavailable-assistant message, researcher view intact) |
+| Type check / production build | `npm run typecheck` and `npm run build` passed |
+| Docker image | `docker build -t csat-prompt-stack:local .` succeeded (388 MB). Container run with `PORT=10000` and blank credentials: `/api/health` 200, `/` and `/participant` and `/participant/` return the app shell, hashed assets served, `/api/nope` 404 JSON, `/api/compile` 200, chat 422/503 paths intact, runs as non-root user, no key in the container environment |
+| Headless Microsoft Edge against the container (production build) | `scripts/ui-tasks-smoke.mjs`: 3 groups passed (reorder + backend prompt order + persistence after reload; drag/keyboard resize with minimum widths, persistence, hidden on 390 px; participant view hides configuration, starts the configured condition, survives refresh). Existing `browser-smoke.mjs` 8 groups and `configuration-smoke.mjs` 5 groups passed. Provider calls from browser checks: zero |
+| Live model behavior | 12 real calls to `gpt-5.6-terra` through the production adapter via `verification.behavioral_matrix --mode live`; all succeeded. Observations and limitations in docs/behavioral-verification.md |
+| Public Render URL | **Not verified.** No Render account credentials or CLI were available in this session, so nothing was deployed. All code-side work is complete; docs/deployment.md lists the exact remaining steps |
+
+Not changed: shared/defaults.json (scenario facts, policies, module instructions and conditions), the provider adapter, launcher scripts, references, and backend/.env. The container test used blank credentials; the live behavioral run used the researcher's local backend/.env outside Docker.
+
+
 # Sync verification — 2026-10-21
 
 Verification used a separate clone of the destination repository, initially containing only its original `.gitignore` and initial commit. Application files were copied through an explicit allowlist. No preinstalled project virtual environment or node_modules was copied. The original local application and excluded local files were preserved.

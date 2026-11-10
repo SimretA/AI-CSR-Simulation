@@ -6,6 +6,7 @@ interface Props {
  onLoadDefaults: () => void;
  onChange: (patch: Partial<Configuration>) => void; onSave: () => void; onLoad: (value: Configuration) => void;
  onExport: (all: boolean) => void; onImport: () => void; onChatOnly: () => void; onRefresh: () => void; onAddRuntime: () => void;
+ authRequired: boolean; onSignOut: () => void; onParticipantSessions: () => void; onObserve: () => void;
 }
 export function WorkspaceMenu(props: Props) {
  const ref=useRef<HTMLDetailsElement>(null);
@@ -31,7 +32,11 @@ export function WorkspaceMenu(props: Props) {
    <div className="menu-divider"/>
    <button onClick={()=>action(props.onAddRuntime)}>Add runtime delay module</button>
    <button onClick={()=>action(props.onChatOnly)} aria-pressed={props.chatOnly}>{props.chatOnly?'Show workspace':'Chat-only view'}</button>
+   <button onClick={()=>action(props.onObserve)}>Observation record…</button>
+   <button onClick={()=>action(props.onParticipantSessions)}>Participant sessions…</button>
+   <p className="help">Create participant links from the current draft. The condition is frozen on the server; participants see only the case and the chat.</p>
    <button onClick={()=>action(props.onRefresh)}>Check configuration</button>
+   {props.authRequired&&<button onClick={()=>action(props.onSignOut)}>Sign out</button>}
    <p className="help">Exploratory conditions; behavior is not validated. Data stays in this browser until exported.</p>
   </div>
  </details>;

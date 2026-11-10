@@ -10,6 +10,7 @@ export function ModuleEditor({module,index,count,builtin,onChange,onMove,onRemov
  const removeOption=(index:number)=>{const options=module.options.filter((_,i)=>i!==index);change({options,selectedOption:options.some(o=>o.key===module.selectedOption)?module.selectedOption:options[0]?.key??''});};
  return <article className={'module-card '+(module.enabled?'enabled':'')} aria-label={module.name}>
   <div className="module-head"><div className="module-heading"><h3>{module.name}</h3></div>
+   <div className="module-reorder" role="group" aria-label={'Reorder '+module.name}><button type="button" className="icon-button" title="Move up" aria-label={'Move '+module.name+' up'} disabled={index===0} onClick={()=>onMove(-1)}><span aria-hidden="true">↑</span></button><button type="button" className="icon-button" title="Move down" aria-label={'Move '+module.name+' down'} disabled={index===count-1} onClick={()=>onMove(1)}><span aria-hidden="true">↓</span></button></div>
    <label className="switch"><input type="checkbox" aria-label={'Enable '+module.name} checked={module.enabled} onChange={e=>change({enabled:e.target.checked})}/><span aria-hidden="true"/></label></div>
   <label className="sr-only" htmlFor={id}>Condition for {module.name}</label>
   <select id={id} value={module.selectedOption} onChange={e=>change({selectedOption:e.target.value})}>{module.options.map((o,i)=><option key={i} value={o.key}>{o.label}</option>)}</select>
@@ -37,7 +38,7 @@ export function ModuleEditor({module,index,count,builtin,onChange,onMove,onRemov
      <button className="text-button danger" disabled={module.options.length<=1} onClick={()=>removeOption(i)} aria-label={'Remove '+option.label+' condition'}>Remove condition</button>
     </fieldset>)}
     <button className="button secondary small" onClick={()=>change({options:[...module.options,{key:'option-'+newId().slice(0,8),label:'New condition',...(module.kind==='prompt'?{promptText:'Write the instructions for this condition.'}:{runtime:{targetDelayMs:0}})}]})}>Add condition</button>
-    <div className="module-actions"><div><button className="icon-button" title="Move up" aria-label={'Move '+module.name+' up'} disabled={index===0} onClick={()=>onMove(-1)}>Up</button><button className="icon-button" title="Move down" aria-label={'Move '+module.name+' down'} disabled={index===count-1} onClick={()=>onMove(1)}>Down</button></div>
+    <div className="module-actions"><p className="help">Prompt position {index+1} of {count}. Use the arrows in the card header to reorder; the Base Prompt always comes first.</p>
      {builtin?<button className="text-button" onClick={()=>onChange({...JSON.parse(JSON.stringify(builtin)) as Module,order:module.order,revision:module.revision+1})}>Restore defaults</button>:<button className="text-button danger" onClick={onRemove}>Remove module</button>}
     </div>
    </div></details>

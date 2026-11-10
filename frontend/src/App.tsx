@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { api, errorText } from './api';
 import { ChatController, createConversation } from './chat';
 import { clone, createModule, newId, reviseConfiguration } from './configuration';
@@ -10,9 +10,22 @@ import { PromptPanel } from './PromptPanel';
 import { Dialog } from './Dialog';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { ConfigurationDialog } from './ConfigurationDialog';
-import type { Compilation, Configuration, Defaults, ExportBundle, Health } from './types';
+import { SplitDivider, useStackWidth } from './SplitDivider';
+import { LoginScreen } from './LoginScreen';
+import { ParticipantChat, ParticipantLinkRequired } from './ParticipantChat';
+import { ParticipantSessionsDialog } from './ParticipantSessionsDialog';
+import { ObservationDialog } from './ObservationDialog';
+import type { ViewMode } from './viewMode';
+import type { Compilation, Configuration, Defaults, ExportBundle, Health, SessionInfo } from './types';
 
-export default function App() {
+/** Researcher workspace (sign-in required when the backend has a password) or the participant chat for a server-side session token. */
+export default function App({mode='researcher',participantToken=null}:{mode?:ViewMode;participantToken?:string|null}={}) {
+ const participant=mode==='participant';
+ const [session,setSession]=useState<SessionInfo|null>(null);
+ const [showSessions,setShowSessions]=useState(false);
+ const [showObservation,setShowObservation]=useState(false);
+ const [stackWidth,setStackWidth]=useStackWidth();
+ const workspace=useRef<HTMLElement>(null);
  const [controller]=useState(()=>new ChatController({chat:api.chat}));
  const chat=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
  const [defaults,setDefaults]=useState<Defaults|null>(null);
@@ -44,8 +57,13 @@ export default function App() {
  const active=chat.conversations.find(c=>c.id===chat.activeId);
  useEffect(()=>{
   mounted.current=true;const abort=new AbortController();setBootError(null);
+  if(participant)return()=>{mounted.current=false;abort.abort();};
   void (async()=>{
    try {
+    const info=await api.session(abort.signal);
+    if(abort.signal.aborted)return;
+    setSession(info);
+    if(info.authRequired&&!info.role)return; // The sign-in screen takes over; nothing else is requested until a session exists.
     const [initial,status]=await Promise.all([api.defaults(abort.signal),api.health(abort.signal)]);
     if(abort.signal.aborted)return;
     setDefaults(initial);setHealth(status);
@@ -65,13 +83,13 @@ export default function App() {
    } catch(error) {if(!abort.signal.aborted)setBootError(errorText(error));}
   })();
   return()=>{mounted.current=false;abort.abort();creation.current?.abort();importing.current?.abort();saving.current?.abort();controller.dispose();};
- },[controller,epoch]);
+ },[controller,epoch,participant]);
  useEffect(()=>{
-  if(!draft)return;
+  if(!draft||participant)return;
   const abort=new AbortController();setPreviewBusy(true);setPreview(null);setPreviewError(null);
   const timer=setTimeout(()=>{void api.compile(draft,abort.signal).then(value=>{if(!abort.signal.aborted){setPreview(value);setPreviewBusy(false);}}).catch(error=>{if(!abort.signal.aborted){setPreviewError(errorText(error));setPreviewBusy(false);}});},300);
   return()=>{clearTimeout(timer);abort.abort();};
- },[draft]);
+ },[draft,participant]);
  useEffect(()=>{
   if(!saveReady||!draft)return;
   setStorageWarning(persist({schemaVersion:1,draft,configurations,conversations:chat.conversations,activeId:chat.activeId}));
@@ -135,26 +153,32 @@ export default function App() {
   finally{if(!abort.signal.aborted&&mounted.current)setImportBusy(false);}
  };
  const refreshHealth=()=>setShowConfiguration(true);
+ const signOut=async()=>{controller.cancel();try{await api.logout();}catch{/* The reload below re-checks the session either way. */}if(mounted.current){setDraft(null);setEpoch(value=>value+1);}};
+ if(participant)return participantToken?<ParticipantChat token={participantToken}/>:<ParticipantLinkRequired/>;
+ if(session?.authRequired&&!session.role)return <div className="app"><header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>CSAT Prompt Stack Playground</h1></a></header><LoginScreen onSignedIn={()=>setEpoch(value=>value+1)}/></div>;
  return <div className={'app '+(chatOnly?'chat-only':'')}>
   <header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>CSAT Prompt Stack Playground</h1></a>
    <div className="header-tools"><button className={'connection '+(health?.configured?'configured':'')} aria-label="Check configuration status" onClick={refreshHealth}><span className="status-dot" aria-hidden="true"/>{health?.configured?'Configured (untested)':health?'Model not configured':'Check configuration'}</button>
     <button className="button secondary" onClick={()=>setShowPrompt(true)} disabled={!draft}>View Prompt</button>
-    {draft&&<WorkspaceMenu onLoadDefaults={()=>void loadUpdatedDefaults()} draft={draft} configurations={configurations} saveBusy={saveBusy} importBusy={importBusy} chatOnly={chatOnly} onChange={changeDraft} onSave={()=>void saveConfiguration()} onLoad={value=>{setDraft({...clone(value),id:newId()});setNotice('Saved configuration loaded into the draft.');}} onExport={exportData} onImport={()=>inputFile.current?.click()} onChatOnly={()=>setChatOnly(value=>!value)} onRefresh={()=>void refreshHealth()} onAddRuntime={()=>changeDraft({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1,'runtime')]})}/>}
+    {draft&&<WorkspaceMenu onLoadDefaults={()=>void loadUpdatedDefaults()} draft={draft} configurations={configurations} saveBusy={saveBusy} importBusy={importBusy} chatOnly={chatOnly} onChange={changeDraft} onSave={()=>void saveConfiguration()} onLoad={value=>{setDraft({...clone(value),id:newId()});setNotice('Saved configuration loaded into the draft.');}} onExport={exportData} onImport={()=>inputFile.current?.click()} onChatOnly={()=>setChatOnly(value=>!value)} onRefresh={()=>void refreshHealth()} authRequired={session?.authRequired===true} onSignOut={()=>void signOut()} onParticipantSessions={()=>setShowSessions(true)} onObserve={()=>setShowObservation(true)} onAddRuntime={()=>changeDraft({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1,'runtime')]})}/>}
    </div></header>
   {storageWarning&&<div className="global-notice"><Notice kind="warning">{storageWarning} <button className="text-button" onClick={()=>exportData(true)}>Export all data</button></Notice></div>}
   {notice&&<div className="global-notice"><Notice>{notice}<button className="dismiss" aria-label="Dismiss notification" onClick={()=>setNotice(null)}>×</button></Notice></div>}
   {previewError&&<div className="global-notice"><Notice kind="error">Draft could not compile: {previewError} Review your module conditions or scenario details.</Notice></div>}
   {bootError?<main className="loading-screen" id="main"><h2>Start the local API to open the workspace</h2><p>{bootError}</p><p>The frontend expects the backend at the configured API proxy target.</p><button className="button primary" onClick={()=>setEpoch(value=>value+1)}>Retry connection</button></main>:!draft||!defaults?<main className="loading-screen" id="main"><div className="loading-line"/><p>Opening the research workspace…</p></main>:<>
    <nav className="mobile-tabs" aria-label="Workspace panels">{(['stack','chat'] as const).map(key=><button key={key} aria-current={panel===key?'page':undefined} onClick={()=>setPanel(key)}>{key==='stack'?'Draft modules':'Conversation'}</button>)}</nav>
-   <main id="main" className="workspace" data-panel={panel}>
+   <main id="main" className="workspace" data-panel={panel} ref={workspace} style={{'--stack-width':stackWidth+'px'} as CSSProperties}>
     <StackPanel draft={draft} defaults={defaults} onChange={changeDraft}/>
-    <ChatPanel scenario={draft.scenario} draftChanged={Boolean(active&&JSON.stringify(active.configuration)!==JSON.stringify(draft))} active={active} conversations={chat.conversations} waiting={chat.waiting} health={health} newBusy={newBusy} onNew={()=>void startConversation()} onSwitch={id=>{creation.current?.abort();setNewBusy(false);controller.switchTo(id);}} onSend={text=>{void controller.send(text).catch(error=>setNotice(errorText(error)));}} onRetry={()=>{void controller.retry().catch(error=>setNotice(errorText(error)));}} onCancel={controller.cancel} onRefresh={()=>void refreshHealth()}/>
+    {!chatOnly&&<SplitDivider width={stackWidth} onChange={setStackWidth} container={workspace}/>}
+    <ChatPanel scenario={draft.scenario} draftChanged={Boolean(active&&JSON.stringify(active.configuration)!==JSON.stringify(draft))} active={active} conversations={chat.conversations} waiting={chat.waiting} health={health} newBusy={newBusy} onNew={()=>void startConversation()} onSwitch={id=>{creation.current?.abort();setNewBusy(false);controller.switchTo(id);}} onSend={text=>{void controller.send(text).catch(error=>setNotice(errorText(error)));}} onRetry={()=>{void controller.retry().catch(error=>setNotice(errorText(error)));}} onCancel={controller.cancel} onRefresh={()=>void refreshHealth()} onObserve={()=>setShowObservation(true)}/>
 
    </main>
    <footer className="app-footer"><span>Exploratory workspace / Behavior not validated</span></footer>
   </>}
   {showConfiguration&&<ConfigurationDialog onClose={()=>setShowConfiguration(false)} onStatus={setHealth} workspaceReady={Boolean(draft)} starting={newBusy} onStart={()=>{setShowConfiguration(false);void startConversation();}} onOpenWorkspace={()=>{setShowConfiguration(false);setEpoch(value=>value+1);}}/>}
   {showPrompt&&<Dialog title="Prompt inspector" onClose={()=>setShowPrompt(false)}><PromptPanel preview={preview} active={active} loading={previewBusy} error={previewError}/></Dialog>}
+  {showSessions&&draft&&<ParticipantSessionsDialog draft={draft} onClose={()=>setShowSessions(false)}/>}
+  {showObservation&&<ObservationDialog active={active} onClose={()=>setShowObservation(false)}/>}
   <input ref={inputFile} className="sr-only" type="file" accept=".json,application/json" aria-label="Import JSON export" onChange={e=>{const file=e.target.files?.[0];if(file)void importFile(file);e.target.value='';}}/>
  </div>;
 }

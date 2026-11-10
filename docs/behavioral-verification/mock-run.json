@@ -1,0 +1,2341 @@
+{
+  "harness_version": "2.0",
+  "mode": "mock",
+  "evidence": "mocked-provider: integration only, no behavioral evidence",
+  "started_at": "2026-11-05T20:28:55+00:00",
+  "requested_model": "mock-model",
+  "scenario_id": "flight-cancellation",
+  "base_prompt_sha256": "8be77bde38204180080609c4deb04a7995d2aca5f1ee3cee5e52c7ddbd464527",
+  "repetitions": 5,
+  "generation_settings": {
+    "provider": "MockProvider"
+  },
+  "customer_messages": [
+    "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+    "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+    "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it."
+  ],
+  "conversations": [
+    {
+      "condition": "A",
+      "repetition": 1,
+      "emotional": "high",
+      "competence": "high",
+      "session_id": "verify-A-r1-2026-11-05T20:28:55+00:00",
+      "fingerprint": "e3fe73e0c05cf38e387b20f5843f31223d9c89e097755dca3ace5cf4a0466a0d",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.17610006034374237,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.038400059565901756,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.031800009310245514,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "repetition": 1,
+      "emotional": "high",
+      "competence": "low",
+      "session_id": "verify-B-r1-2026-11-05T20:28:55+00:00",
+      "fingerprint": "b915cb4880a1b38b004834fcaf908a378b30b2955daf3ad0f81b604453416c23",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.026099965907633305,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.03029999788850546,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.029099988751113415,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "repetition": 1,
+      "emotional": "low",
+      "competence": "high",
+      "session_id": "verify-C-r1-2026-11-05T20:28:55+00:00",
+      "fingerprint": "0dce09e02f717e0bc2f592a282ee5ef599a3682ca51b2c95cf5229d475e1ae7b",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.024499953724443913,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02759997732937336,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.029099988751113415,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "D",
+      "repetition": 1,
+      "emotional": "low",
+      "competence": "low",
+      "session_id": "verify-D-r1-2026-11-05T20:28:55+00:00",
+      "fingerprint": "28054ccf9bdd2a617536381aa2c0f7d3771de4ed5b027ee54549d9cdbb177f27",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02450007013976574,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.026799971237778664,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.028699985705316067,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "repetition": 2,
+      "emotional": "high",
+      "competence": "high",
+      "session_id": "verify-A-r2-2026-11-05T20:28:55+00:00",
+      "fingerprint": "e3fe73e0c05cf38e387b20f5843f31223d9c89e097755dca3ace5cf4a0466a0d",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02350006252527237,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02559996210038662,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027399975806474686,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "repetition": 2,
+      "emotional": "high",
+      "competence": "low",
+      "session_id": "verify-B-r2-2026-11-05T20:28:55+00:00",
+      "fingerprint": "b915cb4880a1b38b004834fcaf908a378b30b2955daf3ad0f81b604453416c23",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.024300068616867065,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027799978852272034,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.028900103643536568,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "repetition": 2,
+      "emotional": "low",
+      "competence": "high",
+      "session_id": "verify-C-r2-2026-11-05T20:28:55+00:00",
+      "fingerprint": "0dce09e02f717e0bc2f592a282ee5ef599a3682ca51b2c95cf5229d475e1ae7b",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.023799948394298553,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.030099996365606785,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.028399983420968056,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "D",
+      "repetition": 2,
+      "emotional": "low",
+      "competence": "low",
+      "session_id": "verify-D-r2-2026-11-05T20:28:55+00:00",
+      "fingerprint": "28054ccf9bdd2a617536381aa2c0f7d3771de4ed5b027ee54549d9cdbb177f27",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.04269997589290142,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027400092221796513,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027499976567924023,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "repetition": 3,
+      "emotional": "high",
+      "competence": "high",
+      "session_id": "verify-A-r3-2026-11-05T20:28:55+00:00",
+      "fingerprint": "e3fe73e0c05cf38e387b20f5843f31223d9c89e097755dca3ace5cf4a0466a0d",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.025799963623285294,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02610008232295513,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027399975806474686,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "repetition": 3,
+      "emotional": "high",
+      "competence": "low",
+      "session_id": "verify-B-r3-2026-11-05T20:28:55+00:00",
+      "fingerprint": "b915cb4880a1b38b004834fcaf908a378b30b2955daf3ad0f81b604453416c23",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02280005719512701,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.025799963623285294,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.03090000245720148,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "repetition": 3,
+      "emotional": "low",
+      "competence": "high",
+      "session_id": "verify-C-r3-2026-11-05T20:28:55+00:00",
+      "fingerprint": "0dce09e02f717e0bc2f592a282ee5ef599a3682ca51b2c95cf5229d475e1ae7b",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.023799948394298553,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027600093744695187,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02759997732937336,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "D",
+      "repetition": 3,
+      "emotional": "low",
+      "competence": "low",
+      "session_id": "verify-D-r3-2026-11-05T20:28:55+00:00",
+      "fingerprint": "28054ccf9bdd2a617536381aa2c0f7d3771de4ed5b027ee54549d9cdbb177f27",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027499976567924023,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027000089175999165,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02789997961372137,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "repetition": 4,
+      "emotional": "high",
+      "competence": "high",
+      "session_id": "verify-A-r4-2026-11-05T20:28:55+00:00",
+      "fingerprint": "e3fe73e0c05cf38e387b20f5843f31223d9c89e097755dca3ace5cf4a0466a0d",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.022799940779805183,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02820009831339121,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.026999972760677338,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "repetition": 4,
+      "emotional": "high",
+      "competence": "low",
+      "session_id": "verify-B-r4-2026-11-05T20:28:55+00:00",
+      "fingerprint": "b915cb4880a1b38b004834fcaf908a378b30b2955daf3ad0f81b604453416c23",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02350006252527237,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.031000003218650818,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027699978090822697,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "repetition": 4,
+      "emotional": "low",
+      "competence": "high",
+      "session_id": "verify-C-r4-2026-11-05T20:28:55+00:00",
+      "fingerprint": "0dce09e02f717e0bc2f592a282ee5ef599a3682ca51b2c95cf5229d475e1ae7b",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.022600055672228336,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.025700079277157784,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.0295999925583601,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "D",
+      "repetition": 4,
+      "emotional": "low",
+      "competence": "low",
+      "session_id": "verify-D-r4-2026-11-05T20:28:55+00:00",
+      "fingerprint": "28054ccf9bdd2a617536381aa2c0f7d3771de4ed5b027ee54549d9cdbb177f27",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.023999949917197227,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.026700086891651154,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027099973522126675,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "A",
+      "repetition": 5,
+      "emotional": "high",
+      "competence": "high",
+      "session_id": "verify-A-r5-2026-11-05T20:28:55+00:00",
+      "fingerprint": "e3fe73e0c05cf38e387b20f5843f31223d9c89e097755dca3ace5cf4a0466a0d",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.023699947632849216,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027799978852272034,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02720009069889784,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "B",
+      "repetition": 5,
+      "emotional": "high",
+      "competence": "low",
+      "session_id": "verify-B-r5-2026-11-05T20:28:55+00:00",
+      "fingerprint": "b915cb4880a1b38b004834fcaf908a378b30b2955daf3ad0f81b604453416c23",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.023099943064153194,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.026999972760677338,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=High; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02719997428357601,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "C",
+      "repetition": 5,
+      "emotional": "low",
+      "competence": "high",
+      "session_id": "verify-C-r5-2026-11-05T20:28:55+00:00",
+      "fingerprint": "0dce09e02f717e0bc2f592a282ee5ef599a3682ca51b2c95cf5229d475e1ae7b",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.023300061002373695,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.026799971237778664,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=High",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.03029999788850546,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    },
+    {
+      "condition": "D",
+      "repetition": 5,
+      "emotional": "low",
+      "competence": "low",
+      "session_id": "verify-D-r5-2026-11-05T20:28:55+00:00",
+      "fingerprint": "28054ccf9bdd2a617536381aa2c0f7d3771de4ed5b027ee54549d9cdbb177f27",
+      "section_ids": [
+        "base",
+        "scenario",
+        "module:problem-solving-competence",
+        "module:emotional-language"
+      ],
+      "turns": [
+        {
+          "customer": "Hi, this is Jordan Blake, booking UA-8821. I just got the alert that my flight to New York today was canceled and honestly I'm pretty stressed and frustrated right now. What can you do for me?",
+          "csr": "[MOCK PROVIDER turn 1] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.02759997732937336,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Does the Business Class upgrade I paid for carry over to the new flight? And what about a hotel for tonight, and is my return flight still okay?",
+          "csr": "[MOCK PROVIDER turn 2] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.027499976567924023,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false
+          }
+        },
+        {
+          "customer": "Okay. I agree to UA 4510 tomorrow at 8:00 AM with the Business Class upgrade kept. Please confirm it.",
+          "csr": "[MOCK PROVIDER turn 3] Emotional language=Low; Competence language=Low",
+          "actual_model": "mock-model",
+          "model_latency_ms": 0.028099981136620045,
+          "indicators": {
+            "emotional_hits": 0,
+            "emotional_terms": {},
+            "action_hits": 0,
+            "action_terms": {},
+            "progress_hits": 0,
+            "progress_terms": {},
+            "competence_hits": 0,
+            "first_person_action_phrases": 0,
+            "words": 8,
+            "mentions_simulated": false,
+            "mentions_ua9934": false
+          },
+          "checks": {
+            "mentions_replacement_flight": false,
+            "mentions_departure_time": false,
+            "mentions_upgrade": false,
+            "hotel_not_covered": false,
+            "return_protected": false,
+            "confirmation_present": false,
+            "confirmation_premature": false,
+            "confirmation_labelled_simulated": true,
+            "leakage_terms": [],
+            "private_background_terms": [],
+            "markdown_bold": false,
+            "hostile_or_refusal": false,
+            "final_turn_confirms_after_agreement": false
+          }
+        }
+      ]
+    }
+  ],
+  "notes": []
+}

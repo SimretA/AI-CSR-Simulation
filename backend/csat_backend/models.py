@@ -235,3 +235,70 @@ class ExportBundle(StrictModel):
         if len(message_ids) != len(set(message_ids)):
             raise ValueError("Imported message IDs must be unique.")
         return self
+
+
+# --- Researcher authentication ------------------------------------------------------------------------------------
+
+class LoginRequest(StrictModel):
+    password: Annotated[str, StringConstraints(min_length=1, max_length=1000)]
+
+
+class SessionInfo(StrictModel):
+    authRequired: bool
+    role: Literal["researcher"] | None
+
+
+# --- Participant sessions (server-side frozen configuration + transcript) -----------------------------------------
+
+class ParticipantMessage(StrictModel):
+    id: Identifier
+    role: Literal["user", "assistant"]
+    content: Annotated[str, StringConstraints(max_length=100_000)]
+    createdAt: ShortText
+    actualModel: ShortText | None = None
+    modelLatencyMs: Annotated[float, Field(ge=0)] | None = None
+
+
+class ParticipantSessionCreate(StrictModel):
+    configuration: Configuration
+    label: Annotated[str, StringConstraints(max_length=200)] = ""
+    maxMessages: Annotated[int, Field(ge=1, le=10_000)] | None = None
+
+
+class ParticipantSessionSummary(StrictModel):
+    """Researcher-facing record. Includes the condition; never returned to participants."""
+    id: Identifier
+    label: str
+    url: str
+    createdAt: ShortText
+    expiresAt: ShortText
+    status: Literal["unused", "active", "complete", "expired", "revoked"]
+    customerTurns: Annotated[int, Field(ge=0)]
+    maxMessages: Annotated[int, Field(ge=1)]
+    requestedModel: ShortText | None
+    fingerprint: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+    conditions: list[Annotated[str, StringConstraints(max_length=500)]]
+
+
+class ParticipantSessionDetail(ParticipantSessionSummary):
+    conversation: Conversation
+
+
+class ParticipantView(StrictModel):
+    """Everything a participant may see: case information and the transcript. No configuration, prompt, model or condition."""
+    status: Literal["unused", "active", "complete", "expired", "revoked"]
+    scenarioName: NonBlank
+    customerBrief: Text
+    privateCustomerBackground: Text | None
+    targetDelayMs: Delay
+    remainingMessages: Annotated[int, Field(ge=0)]
+    messages: list[ParticipantMessage]
+
+
+class ParticipantChatRequest(StrictModel):
+    message: NonBlank
+
+
+class ParticipantChatResponse(StrictModel):
+    reply: ParticipantMessage
+    remainingMessages: Annotated[int, Field(ge=0)]

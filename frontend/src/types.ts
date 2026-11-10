@@ -14,3 +14,10 @@ export interface Health { status:'ok'; configured:boolean; apiKeyPresent:boolean
 export interface Defaults { configuration:Configuration; scenarios:Scenario[] }
 export interface ChatRequest { configuration:Configuration; history:{role:'user'|'assistant';content:string}[]; message:string; sessionId:string; requestId:string; requestedModel:string|null; fingerprint:string }
 export interface ChatResponse { text:string; actualModel:string|null; fingerprint:string; modelLatencyMs:number; sessionId:string; requestId:string }
+export interface SessionInfo { authRequired:boolean; role:'researcher'|null }
+export interface ParticipantMessage { id:string; role:'user'|'assistant'; content:string; createdAt:string; actualModel?:string|null; modelLatencyMs?:number|null }
+export type ParticipantStatus='unused'|'active'|'complete'|'expired'|'revoked';
+export interface ParticipantView { status:ParticipantStatus; scenarioName:string; customerBrief:string; privateCustomerBackground:string|null; targetDelayMs:number; remainingMessages:number; messages:ParticipantMessage[] }
+export interface ParticipantChatResponse { reply:ParticipantMessage; remainingMessages:number }
+export interface ParticipantSessionSummary { id:string; label:string; url:string; createdAt:string; expiresAt:string; status:ParticipantStatus; customerTurns:number; maxMessages:number; requestedModel:string|null; fingerprint:string; conditions:string[] }
+export interface ParticipantSessionDetail extends ParticipantSessionSummary { conversation:Conversation }
