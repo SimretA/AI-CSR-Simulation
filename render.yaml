@@ -1,48 +1,12 @@
-# Render Blueprint: one Docker web service hosts the API and the built frontend on a single public URL.
-# Create it from the Render dashboard with "New > Blueprint" pointing at this repository and branch, then enter
-# the secret environment variables (sync: false) when prompted. See docs/deployment.md.
 services:
   - type: web
-    name: csat-prompt-stack
+    name: ai-csr-simulation
     runtime: docker
-    plan: free            # Free instances sleep after ~15 minutes idle; the first request then takes up to a minute.
-    region: oregon
+    plan: free
     dockerfilePath: ./Dockerfile
-    dockerContext: .
-    numInstances: 1       # In-memory budgets, sessions and participant links assume a single instance and worker.
-    healthCheckPath: /healthz
-    autoDeploy: true
+    healthCheckPath: /api/health
     envVars:
       - key: OPENAI_API_KEY
-        sync: false        # Secret: enter it in the Render dashboard. Never commit it.
+        sync: false
       - key: OPENAI_MODEL
-        sync: false        # Exact model identifier the key can access (locally gpt-5.6-terra).
-      - key: CSAT_RESEARCHER_PASSWORD
-        sync: false        # Secret shared only with the research team; 16+ random characters. Required (see CSAT_REQUIRE_AUTH).
-      - key: CSAT_SESSION_SECRET
-        generateValue: true  # Render generates a random value; keeps researcher sign-ins valid across restarts.
-      - key: CSAT_REQUIRE_AUTH
-        value: "true"      # Startup fails closed if the password is missing, so the public URL can never run unprotected.
-      - key: CSAT_COOKIE_SECURE
-        value: always      # Render terminates TLS; always mark the session cookie Secure.
-      - key: OPENAI_TIMEOUT_SECONDS
-        value: "90"        # 1-120. Reasoning models can exceed the local default of 45 seconds.
-      - key: OPENAI_MAX_OUTPUT_TOKENS
-        value: "2048"      # 16-8192; includes reasoning tokens for reasoning models.
-      - key: CSAT_CHAT_PER_MINUTE
-        value: "10"        # Shared cap on admitted model calls per rolling minute.
-      - key: CSAT_CHAT_PER_DAY
-        value: "150"       # Shared cap per rolling 24 hours: the global usage limit for internal testing.
-      - key: CSAT_CHAT_PER_MINUTE_PER_CLIENT
-        value: "6"         # Per conversation / participant link, per rolling minute.
-      - key: CSAT_MAX_CONCURRENT
-        value: "2"         # Simultaneous in-flight model calls.
-      - key: CSAT_MAX_PROMPT_CHARACTERS
-        value: "40000"
-      - key: CSAT_PARTICIPANT_MAX_MESSAGES
-        value: "30"
-      - key: CSAT_PARTICIPANT_HOURS
-        value: "24"
-      - key: CSAT_STATIC_DIR
-        value: /app/frontend/dist
-      # CSAT_CORS_ORIGINS is intentionally unset: the frontend is same-origin in this layout.
+        sync: false

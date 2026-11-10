@@ -7,8 +7,7 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -208,126 +207,9 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
                 raise HTTPException(status_code=422, detail="An imported conversation has an inconsistent compiled snapshot. Export it again from a supported version.")
         return bundle
 
-    @app.get("/api/limits", dependencies=[researcher])
-    async def limits():
-        return app.state.budget.snapshot()
-
-    # --- Participant sessions: researcher side ---------------------------------------------------------------------
-
-    def summarize(session: ParticipantSession) -> ParticipantSessionSummary:
-        enabled = sorted((m for m in session.configuration.modules if m.enabled), key=lambda m: (m.order, m.id))
-        return ParticipantSessionSummary(
-            id=session.id, label=session.label, url=f"/participant/{session.token}", createdAt=_iso(session.created_at),
-            expiresAt=_iso(session.expires_at), status=session.status(), customerTurns=session.customer_turns,
-            maxMessages=session.max_messages, requestedModel=session.requested_model, fingerprint=session.compilation.fingerprint,
-            conditions=[f"{m.name}: {next(o.label for o in m.options if o.key == m.selectedOption)}" for m in enabled],
-        )
-
-    def as_conversation(session: ParticipantSession) -> Conversation:
-        """Export-compatible record so researchers can import a participant transcript with the existing Import JSON flow."""
-        messages = [ChatMessage(id=m.id, role=m.role, content=m.content, status="complete", actualModel=m.actualModel) for m in session.messages]
-        return Conversation(id=f"participant-{session.id}", title=f"Participant: {session.label}", createdAt=_iso(session.created_at),
-                            configuration=session.configuration, compilation=session.compilation, requestedModel=session.requested_model, messages=messages)
-
-    @app.post("/api/participant-sessions", response_model=ParticipantSessionSummary, dependencies=[researcher])
-    async def create_participant_session(body: ParticipantSessionCreate):
-        current = app.state.settings
-        compilation = bounded_compilation(body.configuration)
-        try:
-            session = app.state.participants.create(label=body.label, configuration=body.configuration, compilation=compilation,
-                                                    requested_model=current.model or None, max_messages=body.maxMessages or current.participant_max_messages,
-                                                    hours=current.participant_hours)
-        except ValueError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from None
-        return summarize(session)
-
-    @app.get("/api/participant-sessions", response_model=list[ParticipantSessionSummary], dependencies=[researcher])
-    async def list_participant_sessions():
-        return [summarize(session) for session in app.state.participants.list()]
-
-    @app.get("/api/participant-sessions/{session_id}", response_model=ParticipantSessionDetail, response_model_exclude_unset=True, dependencies=[researcher])
-    async def participant_session_detail(session_id: str):
-        session = app.state.participants.get(session_id)
-        if session is None:
-            raise HTTPException(status_code=404, detail="Unknown participant session.")
-        return ParticipantSessionDetail(**summarize(session).model_dump(), conversation=as_conversation(session))
-
-    @app.delete("/api/participant-sessions/{session_id}", response_model=ParticipantSessionSummary, dependencies=[researcher])
-    async def revoke_participant_session(session_id: str):
-        session = app.state.participants.get(session_id)
-        if session is None:
-            raise HTTPException(status_code=404, detail="Unknown participant session.")
-        session.revoked = True
-        return summarize(session)
-
-    # --- Participant sessions: participant side (link token only; no cookie, no configuration) --------------------
-
-    def participant_view(session: ParticipantSession) -> ParticipantView:
-        scenario = session.configuration.scenario
-        return ParticipantView(status=session.status(), scenarioName=scenario.name, customerBrief=scenario.customerBrief,
-                               privateCustomerBackground=scenario.privateCustomerBackground, targetDelayMs=session.compilation.runtime.targetDelayMs,
-                               remainingMessages=max(0, session.max_messages - session.customer_turns),
-                               messages=[ParticipantMessage(id=m.id, role=m.role, content=m.content, createdAt=m.createdAt) for m in session.messages])
-
-    def participant_session_for(token: str) -> ParticipantSession:
-        session = app.state.participants.by_link_token(token) if 16 <= len(token) <= 200 else None
-        if session is None or session.status() == "revoked":
-            raise HTTPException(status_code=404, detail="This participant link is not valid. Ask the researcher for a new link.")
-        return session
-
-    @app.get("/api/participant/{token}", response_model=ParticipantView, response_model_exclude_unset=True)
-    async def participant_session_view(token: str):
-        return participant_view(participant_session_for(token))
-
-    @app.post("/api/participant/{token}/chat", response_model=ParticipantChatResponse, response_model_exclude_unset=True)
-    async def participant_chat(token: str, body: ParticipantChatRequest):
-        session = participant_session_for(token)
-        status = session.status()
-        if status == "expired":
-            raise HTTPException(status_code=410, detail="This participant link has expired. Ask the researcher for a new link.")
-        if status == "complete":
-            raise HTTPException(status_code=409, detail="This conversation has reached its message limit.")
-        if session.busy:
-            raise HTTPException(status_code=409, detail="A reply is still being generated. Wait for it before sending another message.")
-        history = [HistoryMessage(role=m.role, content=m.content) for m in session.messages]
-        check_history(history, body.message)
-        session.busy = True
-        try:
-            result, latency = await generate(client_key=f"participant:{session.id}", requested_model=session.requested_model,
-                                             instructions=session.compilation.prompt, history=history, message=body.message)
-        except HTTPException as error:
-            if error.status_code in {503, 409}:  # Configuration details are for researchers, not participants.
-                raise HTTPException(status_code=error.status_code, detail="The assistant is not available right now. Please tell the researcher.") from None
-            raise
-        finally:
-            session.busy = False
-        now = _iso(datetime.now(timezone.utc))
-        session.messages.append(ParticipantMessage(id=str(uuid4()), role="user", content=body.message, createdAt=now))
-        reply = ParticipantMessage(id=str(uuid4()), role="assistant", content=result.text, createdAt=_iso(datetime.now(timezone.utc)),
-                                   actualModel=result.actual_model, modelLatencyMs=latency)
-        session.messages.append(reply)
-        # Participants never receive model identity or latency; strip them from the reply they see.
-        return ParticipantChatResponse(reply=ParticipantMessage(id=reply.id, role="assistant", content=reply.content, createdAt=reply.createdAt),
-                                       remainingMessages=max(0, session.max_messages - session.customer_turns))
-
-    # --- Static frontend -------------------------------------------------------------------------------------------
-
-    static_dir = app.state.settings.static_dir
-    if static_dir is not None:
-        # Single-service deployment: the API also serves the built frontend. API routes above take precedence;
-        # every other path returns index.html so client routes such as /participant/<token> survive a refresh.
-        root = static_dir.resolve()
-        if (root / "assets").is_dir():
-            app.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
-
-        @app.get("/{path:path}", include_in_schema=False)
-        async def frontend(path: str):
-            if path == "api" or path.startswith("api/"):
-                raise HTTPException(status_code=404, detail="Unknown API route.")
-            candidate = (root / path).resolve() if path else root
-            if path and candidate.is_file() and candidate.is_relative_to(root):
-                return FileResponse(candidate)
-            return HTMLResponse((root / "index.html").read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+    frontend_dist = BACKEND_ROOT.parent / "frontend" / "dist"
+    if frontend_dist.is_dir():
+        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
 
     return app
 
