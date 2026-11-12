@@ -22,6 +22,8 @@ export function ChatPanel({scenario,draftChanged,active,conversations,waiting,he
     <details className="session-details"><summary>Session details</summary><div className="snapshot-summary">
      <span className="snapshot-title">Active snapshot</span>
      <div className="condition-chips">{enabled.length?enabled.map(m=><span key={m.id}>{m.name}: <b>{m.options.find(o=>o.key===m.selectedOption)?.label??m.selectedOption}</b></span>):<span>All behavioral modules disabled</span>}</div>
+     {enabled.length>0&&<dl className="condition-instructions" aria-label="Selected condition instructions">{enabled.map(m=>{const option=m.options.find(o=>o.key===m.selectedOption);return <div key={m.id}><dt>{m.name}: {option?.label??m.selectedOption} · instruction in this snapshot</dt><dd>{m.kind==='runtime'?'Runtime setting, not sent to the model: each reply is revealed after '+((option?.runtime?.targetDelayMs??0)/1000).toFixed(1)+' s or when it arrives, whichever is later.':option?.promptText}</dd></div>;})}</dl>}
+     <p className="snapshot-model">CSR policy &amp; task knowledge: {active.configuration.scenario.csrPolicy?(active.configuration.scenario.csrPolicy.enabled?'included in the prompt':'stored, switched off'):'not part of this snapshot'}</p>
      <p className="snapshot-model">Requested model: <code>{active.requestedModel??'Not configured at creation'}</code></p>
      <p className="help">Revision {active.configuration.revision}. Changes to the draft apply to a new conversation.</p>
     </div></details>

@@ -9,6 +9,8 @@ Everything here is initial research verification, not a validation study: no jud
 protocol, no statistics beyond descriptive means. Automated indicators are keyword/regex counts that help a
 reader find things; they are never equivalent to human annotation.
 
+> **2026-11-11 update.** All five modules were tested one at a time, High vs Low, with five repetitions per condition on a new standardized script. Those results are kept in the research team's local evaluation materials, not in this repository. This document is kept as the record of the earlier 2 × 2 design.
+
 ## Research objective
 
 Does switching the Emotional language module between High and Low change how much the AI-CSR

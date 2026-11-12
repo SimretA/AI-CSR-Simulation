@@ -91,3 +91,7 @@ Each mechanism has its own **no, weak, and strong** communication levels. Generi
 **Status:** definition, survey method, and example measure locally verified; chat runtime manipulation unvalidated; LLM behavioral validation **not-validated**.
 
 Existing browser-local drafts and conversations retain their evidence snapshots. Use Menu > Load updated defaults to adopt the current definitions. All modules start disabled; no source establishes causal independence among these controls. No live model or generated-behavior validation was performed for this sync.
+
+## CSR expertise / experience (exploratory, added 2026-11-11)
+
+No literature source has been reviewed for this module. It is a team-authored exploratory construct raised at the November 2026 research meeting: how an experienced and an inexperienced CSR differ in working a case (completeness per turn, anticipation, application of policy, number of steps), with facts, policies, options and consent requirements held constant. It is disabled by default, marked not validated, and deliberately distinct from Competence language. Operational definitions, the small live exploration, confounds and limitations are documented in the research team's local evaluation notes, which are not part of this repository.

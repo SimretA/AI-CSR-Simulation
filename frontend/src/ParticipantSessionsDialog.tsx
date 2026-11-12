@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, errorText } from './api';
+import { api, ApiError, errorText } from './api';
 import { Dialog } from './Dialog';
 import { Notice, TextField } from './fields';
 import { downloadJson } from './storage';
 import type { Configuration, ParticipantSessionSummary } from './types';
 
 interface Props { draft:Configuration; onClose:()=>void }
+/** Same bounds as the backend's ParticipantSessionCreate model; checked here so the form explains the problem instead of a generic 422. */
+export const MAX_LABEL_LENGTH=200;export const MAX_MESSAGE_LIMIT=10000;
+export function participantFormError(label:string,maxMessages:string):string|null {
+ if(label.trim().length>MAX_LABEL_LENGTH)return 'Label must be '+MAX_LABEL_LENGTH+' characters or fewer.';
+ const text=maxMessages.trim();const limit=Number(text);
+ if(text!==''&&(!Number.isInteger(limit)||limit<1||limit>MAX_MESSAGE_LIMIT))return 'Message limit must be a whole number from 1 to '+MAX_MESSAGE_LIMIT.toLocaleString()+'. Leave it blank for the server default.';
+ return null;
+}
 /** Researcher tool: freeze the current draft into a server-side participant session and hand out its link. */
 export function ParticipantSessionsDialog({draft,onClose}:Props) {
  const [sessions,setSessions]=useState<ParticipantSessionSummary[]|null>(null);
@@ -16,13 +24,20 @@ export function ParticipantSessionsDialog({draft,onClose}:Props) {
  const enabled=[...draft.modules].filter(m=>m.enabled).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)).map(m=>m.name+': '+(m.options.find(o=>o.key===m.selectedOption)?.label??m.selectedOption));
  const absolute=(url:string)=>new URL(url,window.location.origin).toString();
  const create=async()=>{
-  if(busy)return;setBusy(true);setNotice(null);
+  if(busy)return;
+  const problem=participantFormError(label,maxMessages);
+  if(problem){setNotice({kind:'error',text:problem});return;}
+  setBusy(true);setNotice(null);
   try {
-   const limit=Number(maxMessages);
-   const created=await api.createParticipantSession({configuration:draft,label:label.trim()||'Participant session',...(Number.isInteger(limit)&&limit>0?{maxMessages:limit}:{})});
+   const limit=Number(maxMessages.trim());
+   const created=await api.createParticipantSession({configuration:draft,label:label.trim()||'Participant session',...(maxMessages.trim()!==''?{maxMessages:limit}:{})});
    setNotice({kind:'info',text:'Link created: '+absolute(created.url)+' — copy it and give it to the participant. It expires automatically.'});
    await refresh();
-  } catch(error){setNotice({kind:'error',text:errorText(error)});}
+  } catch(error){
+   // A 422 that names configuration fields means the draft itself is invalid (for example one saved by an older build), not this form.
+   const text=errorText(error);const draftProblem=error instanceof ApiError&&error.status===422&&/Problem fields:.*configuration[.:]/.test(text);
+   setNotice({kind:'error',text:draftProblem?text+' No link was created because the draft itself is not valid. Correct the listed fields in the draft, or use Menu > Load updated defaults (the old draft is set aside for download, not deleted).':text});
+  }
   finally{setBusy(false);}
  };
  const copy=async(session:ParticipantSessionSummary)=>{try{await navigator.clipboard.writeText(absolute(session.url));setNotice({kind:'info',text:'Link copied for "'+session.label+'".'});}catch{setNotice({kind:'error',text:'Clipboard unavailable. Copy the link text manually: '+absolute(session.url)});}};
@@ -38,9 +53,10 @@ export function ParticipantSessionsDialog({draft,onClose}:Props) {
     <p className="help">The draft is compiled and frozen on the server now. The participant sees only the customer brief, the customer-only background and the chat. Current condition: <b>{enabled.length?enabled.join(' · '):'all behavioral modules disabled'}</b>.</p>
     <div className="sessions-form">
      <TextField label="Label (participant ID or note)" value={label} onChange={setLabel}/>
-     <label className="field"><span>Message limit</span><input type="number" min={1} max={10000} value={maxMessages} onChange={event=>setMaxMessages(event.target.value)}/></label>
+     <label className="field"><span>Message limit</span><input type="number" min={1} max={MAX_MESSAGE_LIMIT} step={1} value={maxMessages} onChange={event=>setMaxMessages(event.target.value)}/></label>
      <button className="button primary" onClick={()=>void create()} disabled={busy}>{busy?'Creating…':'Create link'}</button>
     </div>
+    <p className="help">Label: up to {MAX_LABEL_LENGTH} characters. Message limit: a whole number from 1 to {MAX_MESSAGE_LIMIT.toLocaleString()} customer messages, or blank for the server default.</p>
     <p className="help">Anyone with the link can chat until it expires, reaches its message limit or is revoked; links are not tied to a person. Sessions live in server memory and disappear when the service restarts, so download transcripts you want to keep.</p>
    </section>
    {notice&&<Notice kind={notice.kind}>{notice.text}</Notice>}

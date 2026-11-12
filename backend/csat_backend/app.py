@@ -29,6 +29,23 @@ IMPORT_LIMIT_BYTES = 10 * 1024 * 1024
 MAX_HISTORY_MESSAGES = 100
 MAX_HISTORY_CHARACTERS = 120_000
 MAX_MESSAGE_CHARACTERS = 20_000
+INVALID_INPUT = "Invalid input or unsupported schema version. Check required fields, module IDs, options, and runtime ranges."
+
+
+def validation_detail(error: RequestValidationError) -> str:
+    """Name the failing fields so a researcher can correct the form. Only field paths and constraint messages are included,
+    never the submitted values, so configuration content and secrets stay out of error responses."""
+    hints = []
+    for item in error.errors()[:5]:
+        location = [str(part) for part in item.get("loc", ()) if part != "body"]
+        message = str(item.get("msg", "")).removeprefix("Value error, ")[:200]
+        if item.get("type") == "extra_forbidden":
+            # The last segment is the client-supplied key; it is not echoed.
+            location, message = location[:-1] or ["(request)"], "contains a field that is not part of the schema"
+        path = ".".join(location)[:120]
+        if path and message:
+            hints.append(f"{path}: {message}")
+    return f"{INVALID_INPUT} Problem fields: {'; '.join(hints)}." if hints else INVALID_INPUT
 
 
 class BodyLimitMiddleware:
@@ -92,10 +109,8 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
     researcher = Depends(require_researcher)
 
     @app.exception_handler(RequestValidationError)
-    async def invalid_input(_request, _error):
-        return JSONResponse(status_code=422, content={
-            "detail": "Invalid input or unsupported schema version. Check required fields, module IDs, options, and runtime ranges."
-        })
+    async def invalid_input(_request, error):
+        return JSONResponse(status_code=422, content={"detail": validation_detail(error)})
 
     @app.exception_handler(Exception)
     async def unexpected_error(_request, _error):

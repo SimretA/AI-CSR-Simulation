@@ -159,6 +159,18 @@ node .\scripts\ui-tasks-smoke.mjs   # reordering, resizable split, participant v
 
 Browser checks use fresh contexts and intercept chat requests; screenshots/test exports stay in ignored `.run/`. See [verification results](docs/verification.md).
 
+## CSR policy layer, expertise module and module verification (2026-11-11)
+
+**CSR policy & task knowledge.** Below the scenario, the stack panel has a card that holds what the CSR knows and may do, by topic (booking, rebooking options, seats and fare class, refunds, compensation, hotel, return flight, escalation, supported actions, unavailable information). It is a controlled baseline, not a behavioral module: the same text is sent in every condition as its own prompt section after the scenario, it is frozen into conversations and participant sessions, and participants never see it. Topics the scenario does not define are marked "not defined" so the CSR neither offers nor invents them. It is on in the defaults and can be switched off with **Include in the prompt**; with it off the prompt is identical to earlier versions. Drafts created before it existed show **Add the default policy layer** instead of being changed.
+
+**CSR expertise / experience** is an optional, exploratory module (disabled by default, High/Low) about how the CSR works the case, as distinct from Competence language, which is about how it talks about its work. It is not validated and its Low condition needs revision; see [docs/module-evidence.md](docs/module-evidence.md).
+
+**Session details** in the chat panel now show the instruction text of each enabled condition and whether the policy layer was included in that frozen conversation. **Observation records** store every enabled condition.
+
+**If a stored draft is rejected** ("Invalid input or unsupported schema version…", typically a draft saved by an older build on the same address), use **Menu > Load updated defaults**: the old draft is set aside in the browser and can be downloaded with **Menu > Download set-aside drafts**; nothing is deleted.
+
+**Verification.** The one-module-at-a-time comparison harness, the browser-driven measurement scripts, and the 2026-11-11 run results, screenshots and meeting summary are research materials kept locally by the team; they are not part of this repository. A summary of the checks is in [docs/verification.md](docs/verification.md).
+
 ## Deployment and behavioral verification
 
 For the shared test deployment on Render (one Docker service that serves the API and the built frontend), see [docs/deployment.md](docs/deployment.md); `docker build -t csat-prompt-stack:local .` builds the same image locally. Behavioral verification of the Emotional language x Competence language conditions uses `backend/verification/behavioral_matrix.py` (mock mode for plumbing checks; live mode makes paid model calls and requires `--confirm-paid-calls`). Procedure, results and limitations are in [docs/behavioral-verification.md](docs/behavioral-verification.md). Team members testing the shared deployment should follow [docs/team-testing-guide.md](docs/team-testing-guide.md).

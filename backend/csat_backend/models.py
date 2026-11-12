@@ -82,10 +82,36 @@ class Module(StrictModel):
         return self
 
 
+class PolicyEntry(StrictModel):
+    id: Identifier
+    title: NonBlank
+    text: Text
+
+
+class CsrPolicy(StrictModel):
+    """CSR Policy & Task Knowledge: what the CSR knows and which actions are permitted, organized by topic.
+
+    A controlled baseline shared by every behavioral condition, kept apart from the style modules. When enabled it is
+    compiled into its own prompt section after the scenario; it never reaches participants."""
+    version: Literal[1]
+    enabled: bool
+    entries: Annotated[list[PolicyEntry], Field(max_length=50)]
+
+    @model_validator(mode="after")
+    def validate_entries(self) -> Self:
+        ids = [entry.id for entry in self.entries]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Policy entry IDs must be unique.")
+        if self.enabled and not any(entry.text.strip() for entry in self.entries):
+            raise ValueError("An enabled CSR policy needs at least one entry with text.")
+        return self
+
+
 class Scenario(StrictModel):
     # Optional additions preserve the schema-1 historical snapshot format.
     promptVersion: Literal[2] | None = None
     privateCustomerBackground: Text | None = None
+    csrPolicy: CsrPolicy | None = None
     id: Identifier
     name: NonBlank
     customerBrief: Text
@@ -131,7 +157,7 @@ class Section(StrictModel):
 
 class Compilation(StrictModel):
     prompt: Annotated[str, StringConstraints(max_length=20_000_000)]
-    sections: Annotated[list[Section], Field(max_length=102)]
+    sections: Annotated[list[Section], Field(max_length=103)]
     runtime: Runtime
     fingerprint: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
     warnings: Annotated[list[ShortText], Field(max_length=100)]

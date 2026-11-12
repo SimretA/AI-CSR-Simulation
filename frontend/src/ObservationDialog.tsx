@@ -32,6 +32,8 @@ export function ObservationDialog({active,onClose}:Props) {
      <div><dt>Scenario</dt><dd>{draft.scenario}</dd></div>
      <div><dt>Emotional language</dt><dd>{draft.emotionalLanguage}</dd></div>
      <div><dt>Competence language</dt><dd>{draft.competenceLanguage}</dd></div>
+     <div><dt>All enabled conditions</dt><dd>{draft.conditions}</dd></div>
+     <div><dt>CSR policy layer</dt><dd>{draft.policyLayer}</dd></div>
      <div><dt>Module order</dt><dd>{draft.moduleOrder}</dd></div>
     </dl>
     <Field label="Expected behavior (intended manipulation)" value={draft.expectedBehavior} onChange={expectedBehavior=>change({expectedBehavior})} rows={2}/>
@@ -39,14 +41,14 @@ export function ObservationDialog({active,onClose}:Props) {
     <label className="field"><span>Manipulation success</span><select value={draft.manipulationSuccess} onChange={event=>change({manipulationSuccess:event.target.value as ManipulationSuccess})}>{(['Yes','Partial','No','Unclear'] as const).map(value=><option key={value} value={value}>{value}</option>)}</select></label>
     <Field label="Unexpected behavior (errors, leakage, policy violations)" value={draft.unexpectedBehavior} onChange={unexpectedBehavior=>change({unexpectedBehavior})} rows={2}/>
     <TextField label="Notes" value={draft.notes} onChange={notes=>change({notes})}/>
-    <p className="help">Judge language style separately from task handling: a Low competence-language reply can still solve the problem completely.</p>
+    <p className="help">Judge language style separately from task handling: a Low competence-language reply can still solve the problem completely. CSR expertise is a task-handling condition; describe what was resolved, not how it was worded.</p>
     <button className="button primary" onClick={save}>Save observation</button>
    </section>}
    {notice&&<Notice kind={notice.kind}>{notice.text}</Notice>}
    <section>
     <div className="sessions-head"><h3>Saved observations ({records.length})</h3><div><button className="button secondary small" onClick={exportCsv} disabled={records.length===0}>Export CSV</button> <button className="button secondary small" onClick={exportJson} disabled={records.length===0}>Export JSON</button></div></div>
     {records.length===0?<p className="help">No observations recorded in this browser yet.</p>:<table className="sessions-table"><thead><tr><th>Test ID</th><th>Conditions</th><th>Success</th><th>Observed</th><th></th></tr></thead><tbody>
-     {[...records].reverse().map(record=><tr key={record.id}><td><code>{record.testId}</code><br/>{record.model}</td><td>Emotional {record.emotionalLanguage} / Competence {record.competenceLanguage}</td><td>{record.manipulationSuccess}</td><td>{record.observedBehavior.slice(0,140)}{record.observedBehavior.length>140?'…':''}</td><td><button className="text-button danger" onClick={()=>remove(record.id)} aria-label={'Delete '+record.testId}>Delete</button></td></tr>)}
+     {[...records].reverse().map(record=><tr key={record.id}><td><code>{record.testId}</code><br/>{record.model}</td><td>{record.conditions.startsWith('Not recorded')?'Emotional '+record.emotionalLanguage+' / Competence '+record.competenceLanguage:record.conditions}<br/>Policy layer: {record.policyLayer}</td><td>{record.manipulationSuccess}</td><td>{record.observedBehavior.slice(0,140)}{record.observedBehavior.length>140?'…':''}</td><td><button className="text-button danger" onClick={()=>remove(record.id)} aria-label={'Delete '+record.testId}>Delete</button></td></tr>)}
     </tbody></table>}
    </section>
   </div>
