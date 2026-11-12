@@ -43,7 +43,7 @@ describe('observation records',()=>{
   const record={...prefill(conversation(),1),observedBehavior:'Said "sorry", then\nlisted options',notes:'a,b'};
   const csv=toCsv([record]);
   const [header,row]=csv.split('\r\n');
-  expect(header.startsWith('testId,recordedAt,model,scenario,emotionalLanguage,competenceLanguage,moduleOrder,expectedBehavior,observedBehavior,manipulationSuccess')).toBe(true);
+  expect(header.startsWith('testId,recordedAt,model,scenario,emotionalLanguage,competenceLanguage,conditions,policyLayer,moduleOrder,expectedBehavior,observedBehavior,manipulationSuccess')).toBe(true);
   expect(row).toContain('"Said ""sorry"", then\nlisted options"');
   expect(row).toContain('"a,b"');
  });

@@ -180,6 +180,9 @@ def load_default_configuration() -> dict[str, Any]:
 def build_condition(base: dict[str, Any], emotional: str, competence: str) -> dict[str, Any]:
     """Copy the default configuration and set only the two target modules; every other module stays disabled."""
     configuration = copy.deepcopy(base)
+    # This 2 x 2 design predates the CSR Policy & Task Knowledge layer; keep its prompts identical to the 2026-11-05 runs.
+    if configuration["scenario"].get("csrPolicy"):
+        configuration["scenario"]["csrPolicy"]["enabled"] = False
     wanted = {EMOTIONAL_MODULE: emotional, COMPETENCE_MODULE: competence}
     found = set()
     for module in configuration["modules"]:

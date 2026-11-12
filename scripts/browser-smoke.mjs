@@ -23,7 +23,7 @@ try {
  await page.goto(url);
  await expect(page.getByRole('heading', { name: 'CSAT Prompt Stack Playground' })).toBeVisible();
  await expect(page.getByRole('article', { name: 'Self-reference', exact: true })).toBeVisible();
- expect(await page.locator('.module-card').count()).toBe(5);
+ expect(await page.locator('.module-card').count()).toBe(6); // five style/runtime modules plus the exploratory expertise module
  await expect(page.getByRole('heading', { name: 'Compiled prompt', exact: true })).not.toBeVisible();
  await expect(page.getByLabel('Fictional scenario preset')).toHaveCount(0);
  await expect(page.locator('.scenario-title')).toHaveText('Flight cancellation');
