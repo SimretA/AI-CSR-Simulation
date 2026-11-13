@@ -51,10 +51,11 @@ powershell -NoProfile -File .\scripts\Start.ps1 -OpenBrowser
 The launcher waits for both services and the API proxy, prints their URLs, and opens the frontend. Defaults are:
 
 - Frontend: <http://127.0.0.1:5173>
-- Backend health: <http://127.0.0.1:8000/api/health>
-- API schema: <http://127.0.0.1:8000/docs>
+- Backend: <http://127.0.0.1:8030>
+- Backend health check: <http://127.0.0.1:8030/healthz>
+- API schema: <http://127.0.0.1:8030/docs>
 
-It reuses verified services from this clone, remembers ports, and selects free alternatives when starting a fresh pair. **Use the printed URLs** if defaults are occupied. Runtime records and logs stay in ignored `.run/launchers/`.
+It reuses verified services from this clone and selects free alternatives when starting a fresh pair; a port with any existing listener is never shared with another application. **Use the printed URLs** if defaults are occupied. The Vite dev proxy targets `CSAT_API_TARGET`, which the launcher sets to the chosen backend port (fallback `http://127.0.0.1:8030` in `frontend/vite.config.ts`). The production container keeps binding `$PORT` (see `docs/deployment.md`). Runtime records and logs stay in ignored `.run/launchers/`.
 
 To stop, including after closing the launcher window:
 
@@ -157,6 +158,18 @@ node .\scripts\ui-tasks-smoke.mjs   # reordering, resizable split, participant v
 ```
 
 Browser checks use fresh contexts and intercept chat requests; screenshots/test exports stay in ignored `.run/`. See [verification results](docs/verification.md).
+
+## CSR policy layer, expertise module and module verification (2026-11-11)
+
+**CSR policy & task knowledge.** Below the scenario, the stack panel has a card that holds what the CSR knows and may do, by topic (booking, rebooking options, seats and fare class, refunds, compensation, hotel, return flight, escalation, supported actions, unavailable information). It is a controlled baseline, not a behavioral module: the same text is sent in every condition as its own prompt section after the scenario, it is frozen into conversations and participant sessions, and participants never see it. Topics the scenario does not define are marked "not defined" so the CSR neither offers nor invents them. It is on in the defaults and can be switched off with **Include in the prompt**; with it off the prompt is identical to earlier versions. Drafts created before it existed show **Add the default policy layer** instead of being changed.
+
+**CSR expertise / experience** is an optional, exploratory module (disabled by default, High/Low) about how the CSR works the case, as distinct from Competence language, which is about how it talks about its work. It is not validated and its Low condition needs revision; see [docs/module-evidence.md](docs/module-evidence.md).
+
+**Session details** in the chat panel now show the instruction text of each enabled condition and whether the policy layer was included in that frozen conversation. **Observation records** store every enabled condition.
+
+**If a stored draft is rejected** ("Invalid input or unsupported schema version…", typically a draft saved by an older build on the same address), use **Menu > Load updated defaults**: the old draft is set aside in the browser and can be downloaded with **Menu > Download set-aside drafts**; nothing is deleted.
+
+**Verification.** The one-module-at-a-time comparison harness, the browser-driven measurement scripts, and the 2026-11-11 run results, screenshots and meeting summary are research materials kept locally by the team; they are not part of this repository. A summary of the checks is in [docs/verification.md](docs/verification.md).
 
 ## Deployment and behavioral verification
 

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { api, errorText } from './api';
+import { api, ApiError, errorText } from './api';
 import { ChatController, createConversation } from './chat';
 import { clone, createModule, newId, reviseConfiguration } from './configuration';
-import { downloadJson, mergeImport, persist, readSaved } from './storage';
+import { downloadJson, mergeImport, persist, readSaved, readSetAside, setAsideDraft } from './storage';
 import { Notice } from './fields';
+import { downloadText } from './observations';
 import { StackPanel } from './StackPanel';
 import { ChatPanel } from './ChatPanel';
 import { PromptPanel } from './PromptPanel';
@@ -47,6 +48,7 @@ export default function App({mode='researcher',participantToken=null}:{mode?:Vie
  const [panel,setPanel]=useState<'stack'|'chat'>('chat');
  const [showPrompt,setShowPrompt]=useState(false);
  const [showConfiguration,setShowConfiguration]=useState(false);
+ const [setAside,setSetAside]=useState(()=>participant?0:readSetAside().length);
  const mounted=useRef(false);
  const inputFile=useRef<HTMLInputElement>(null);
  const creation=useRef<AbortController|null>(null);
@@ -122,17 +124,25 @@ export default function App({mode='researcher',participantToken=null}:{mode?:Vie
   const abort=new AbortController();saving.current=abort;setSaveBusy(true);
   const previous={...clone(draft),id:newId()};
   try {
-   const valid=await api.validate({schemaVersion:1,configurations:[previous],conversations:[]},abort.signal);
+   let kept:Configuration[]=[];let unsupported:string|null=null;
+   try {kept=(await api.validate({schemaVersion:1,configurations:[previous],conversations:[]},abort.signal)).configurations;}
+   catch(error) {
+    // A draft the backend rejects (typically one saved by an older build on the same address) can never become a saved configuration.
+    // Refusing here left no way back to a valid draft, so every later request (compile, participant session) kept failing with 422.
+    if(!(error instanceof ApiError)||error.status!==422)throw error;
+    unsupported=error.message;
+   }
    if(abort.signal.aborted||!mounted.current)return;
    if(latestDraft.current.draft!==draft||latestDraft.current.configurations!==configurations)throw new Error('The draft or saved configurations changed. Try loading updated defaults again to preserve the latest edits.');
    const nextDraft={...clone(defaults.configuration),id:newId()};
-   const nextConfigurations=[...configurations,...valid.configurations];
+   const nextConfigurations=[...configurations,...kept];
    // Preserve edits durably before replacing the draft. Never rewrite snapshots.
    if(!saveReady)throw new Error('Saved data needs attention. Export all data before loading updated defaults.');
+   if(unsupported!==null){const failure=setAsideDraft(draft,unsupported);if(failure)throw new Error(failure);}
    const warning=persist({schemaVersion:1,draft:nextDraft,configurations:nextConfigurations,conversations:controller.getSnapshot().conversations,activeId:controller.getSnapshot().activeId});
    if(warning)throw new Error(warning);
-   setConfigurations(nextConfigurations);setDraft(nextDraft);
-   setNotice('Updated defaults loaded. Your previous draft is in Saved configurations; existing conversations are unchanged.');
+   setConfigurations(nextConfigurations);setDraft(nextDraft);setSetAside(readSetAside().length);
+   setNotice(unsupported!==null?'Updated defaults loaded. Your previous draft is not valid in this version of the app, so it was set aside in this browser instead of being saved as a configuration; nothing was deleted. Download it with Menu > Download set-aside drafts. Existing conversations are unchanged.':'Updated defaults loaded. Your previous draft is in Saved configurations; existing conversations are unchanged.');
   } catch(error){if(!abort.signal.aborted&&mounted.current)setNotice(errorText(error));}
   finally{if(!abort.signal.aborted&&mounted.current)setSaveBusy(false);}
  };
@@ -160,11 +170,11 @@ export default function App({mode='researcher',participantToken=null}:{mode?:Vie
   <header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>CSAT Prompt Stack Playground</h1></a>
    <div className="header-tools"><button className={'connection '+(health?.configured?'configured':'')} aria-label="Check configuration status" onClick={refreshHealth}><span className="status-dot" aria-hidden="true"/>{health?.configured?'Configured (untested)':health?'Model not configured':'Check configuration'}</button>
     <button className="button secondary" onClick={()=>setShowPrompt(true)} disabled={!draft}>View Prompt</button>
-    {draft&&<WorkspaceMenu onLoadDefaults={()=>void loadUpdatedDefaults()} draft={draft} configurations={configurations} saveBusy={saveBusy} importBusy={importBusy} chatOnly={chatOnly} onChange={changeDraft} onSave={()=>void saveConfiguration()} onLoad={value=>{setDraft({...clone(value),id:newId()});setNotice('Saved configuration loaded into the draft.');}} onExport={exportData} onImport={()=>inputFile.current?.click()} onChatOnly={()=>setChatOnly(value=>!value)} onRefresh={()=>void refreshHealth()} authRequired={session?.authRequired===true} onSignOut={()=>void signOut()} onParticipantSessions={()=>setShowSessions(true)} onObserve={()=>setShowObservation(true)} onAddRuntime={()=>changeDraft({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1,'runtime')]})}/>}
+    {draft&&<WorkspaceMenu onLoadDefaults={()=>void loadUpdatedDefaults()} draft={draft} configurations={configurations} saveBusy={saveBusy} importBusy={importBusy} chatOnly={chatOnly} onChange={changeDraft} onSave={()=>void saveConfiguration()} onLoad={value=>{setDraft({...clone(value),id:newId()});setNotice('Saved configuration loaded into the draft.');}} onExport={exportData} onImport={()=>inputFile.current?.click()} onChatOnly={()=>setChatOnly(value=>!value)} onRefresh={()=>void refreshHealth()} authRequired={session?.authRequired===true} onSignOut={()=>void signOut()} onParticipantSessions={()=>setShowSessions(true)} onObserve={()=>setShowObservation(true)} setAsideCount={setAside} onDownloadSetAside={()=>{try{downloadText(JSON.stringify(readSetAside(),null,2),'csat-set-aside-drafts.json','application/json');setNotice('Set-aside drafts downloaded. They stay in this browser until site data is cleared.');}catch{setNotice('Export could not start. Check browser download permissions.');}}} onAddRuntime={()=>changeDraft({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1,'runtime')]})}/>}
    </div></header>
   {storageWarning&&<div className="global-notice"><Notice kind="warning">{storageWarning} <button className="text-button" onClick={()=>exportData(true)}>Export all data</button></Notice></div>}
   {notice&&<div className="global-notice"><Notice>{notice}<button className="dismiss" aria-label="Dismiss notification" onClick={()=>setNotice(null)}>×</button></Notice></div>}
-  {previewError&&<div className="global-notice"><Notice kind="error">Draft could not compile: {previewError} Review your module conditions or scenario details.</Notice></div>}
+  {previewError&&<div className="global-notice"><Notice kind="error">Draft could not compile: {previewError} Review your module conditions or scenario details. If this draft came from an older version of the app, use Menu &gt; Load updated defaults: the old draft is set aside for download, not deleted.</Notice></div>}
   {bootError?<main className="loading-screen" id="main"><h2>Start the local API to open the workspace</h2><p>{bootError}</p><p>The frontend expects the backend at the configured API proxy target.</p><button className="button primary" onClick={()=>setEpoch(value=>value+1)}>Retry connection</button></main>:!draft||!defaults?<main className="loading-screen" id="main"><div className="loading-line"/><p>Opening the research workspace…</p></main>:<>
    <nav className="mobile-tabs" aria-label="Workspace panels">{(['stack','chat'] as const).map(key=><button key={key} aria-current={panel===key?'page':undefined} onClick={()=>setPanel(key)}>{key==='stack'?'Draft modules':'Conversation'}</button>)}</nav>
    <main id="main" className="workspace" data-panel={panel} ref={workspace} style={{'--stack-width':stackWidth+'px'} as CSSProperties}>

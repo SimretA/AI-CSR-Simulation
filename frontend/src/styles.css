@@ -297,6 +297,9 @@ h1{font-size:17px}
 .session-details>summary,.response-details>summary{font-size:11px;color:#606060;list-style-position:inside}
 .session-details .snapshot-summary{margin-top:8px}
 .condition-chips{margin-top:8px}
+.condition-instructions{margin:10px 0 0}
+.condition-instructions dt{font-size:11px;font-weight:600;color:#515151;margin-top:8px}
+.condition-instructions dd{margin:3px 0 0;font-size:12px;line-height:1.55;color:#484848;white-space:pre-wrap;overflow-wrap:anywhere}
 .chat-messages{padding:10px max(24px,calc((100% - 820px)/2))}
 .chat-empty{max-width:380px}
 .chat-empty h3{font-size:18px;color:#474747}

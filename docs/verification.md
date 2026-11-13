@@ -1,5 +1,20 @@
 # Verification record
 
+## Weekly research tasks: module verification, policy layer, expertise module, hosted checks: 2026-11-11 (America/New_York)
+
+| Check | Result |
+| --- | --- |
+| Backend regression suite | 118 passed locally (`backend/.venv/Scripts/python.exe -m pytest -q`): the earlier 99 plus local-only suites for the one-factor harness (frozen snapshots, retries, paid-call gates, baseline prompt hashes) and for the policy layer and expertise module (compilation, validation, compatibility, participant isolation; expertise defaults, reordering, independence from Competence language). The new and updated test files are kept locally and are not part of this repository |
+| Frontend suite | 70 passed in 10 files locally (`npm test`): the earlier 62 plus a local-only suite (policy card, built-in module offer, expertise controls, stale-draft reproduction and recovery, frozen session details, participant view, observation columns) |
+| Type check / production build | `npm run typecheck` and `npm run build` passed |
+| Headless Microsoft Edge, local build with model calls blocked | `browser-smoke.mjs` 8 groups, `configuration-smoke.mjs` 5 groups, `ui-tasks-smoke.mjs` 3 groups (with local expectation updates for the sixth module card and the policy section), and a local-only weekly check script (policy layer, expertise module, participant-session regression and recovery, participant isolation, researcher isolation). Provider calls from these checks: zero |
+| Hosted system | Read-only inspection of <https://ai-csr-simulation.onrender.com>: no sign-in in effect, participant-session routes absent, frontend bundle identical to a build of `origin/main` (`1eaa3ba`). Nothing was changed or deployed. Details are in the research team's local evaluation notes |
+| Live model behavior | 252 calls to `gpt-5.6-terra`, explicitly authorized on 2026-11-11, all successful: five modules High vs Low with 5 repetitions (120 through the API harness, 30 through the real interface for Response speed), policy probes (48), language modules with the policy layer on (24), expertise (18), expertise x competence language (12). Provider-reported usage: 392,745 input and 34,536 output tokens. Run files are kept locally and are not part of this repository |
+| Existing prompts | Base prompt, scenario text and the five module definitions are unchanged; with the policy layer off, all ten single-module conditions compile to the same prompt as before (checked against a local baseline prompt-hash fixture) |
+| Local services | Restarted once with `scripts/Stop.ps1` / `scripts/Start.ps1` so the running backend loaded the new schema; ports unchanged (8030, 5173). Verification instances used ports 8031 and 8032 and were stopped afterwards |
+
+Not changed: launcher scripts, `backend/.env`, authentication, participant isolation, the provider request itself (only the returned usage is now recorded), Git history (nothing committed, pushed, merged or deployed).
+
 ## Phase 2: GitHub integration, access protection, team testing, expanded harness: 2026-11-05 (America/New_York)
 
 | Check | Result |

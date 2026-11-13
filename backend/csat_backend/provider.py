@@ -13,6 +13,26 @@ from .settings import Settings
 class ProviderResult:
     text: str
     actual_model: str | None
+    # Token counts reported by the provider (input, output, reasoning, cached, total). Recorded by the verification
+    # harness only; never returned by the chat API.
+    usage: dict[str, int] | None = None
+
+
+def _usage(response) -> dict[str, int] | None:
+    usage = getattr(response, "usage", None)
+    if usage is None:
+        return None
+
+    def count(owner, name: str) -> int:
+        value = getattr(owner, name, None) if owner is not None else None
+        return value if isinstance(value, int) else 0
+
+    return {
+        "input_tokens": count(usage, "input_tokens"), "output_tokens": count(usage, "output_tokens"),
+        "total_tokens": count(usage, "total_tokens"),
+        "cached_input_tokens": count(getattr(usage, "input_tokens_details", None), "cached_tokens"),
+        "reasoning_tokens": count(getattr(usage, "output_tokens_details", None), "reasoning_tokens"),
+    }
 
 
 class ProviderFailure(Exception):
@@ -58,4 +78,4 @@ class OpenAIResponsesAdapter:
 
         if response.status != "completed" or not response.output_text or not response.output_text.strip():
             raise ProviderFailure()
-        return ProviderResult(text=response.output_text, actual_model=response.model or None)
+        return ProviderResult(text=response.output_text, actual_model=response.model or None, usage=_usage(response))

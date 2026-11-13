@@ -2,7 +2,10 @@ export interface Source { title:string; authors?:string|null; year?:number|null;
 export interface Evidence { sources:Source[]; originalDefinition:string; originalMeasurement:string; adaptation:string; limitations:string; examplesAuthorCreated:boolean; localVerification:'pending'|'verified'|'not-applicable'; behavioralValidation:'not-validated'|'pilot-reviewed' }
 export interface Option { key:string; label:string; promptText?:string|null; runtime?:{targetDelayMs:number}|null }
 export interface Module { id:string; name:string; definition:string; scope:string; exclusions:string; applicability:string; kind:'prompt'|'runtime'; enabled:boolean; order:number; options:Option[]; selectedOption:string; revision:number; evidence:Evidence }
-export interface Scenario { promptVersion?:2|null; privateCustomerBackground?:string|null; id:string; name:string; customerBrief:string; facts:string; policies:string; requiredInformation:string; permittedAssistance:string; researcherChecklist:string }
+export interface PolicyEntry { id:string; title:string; text:string }
+/** CSR Policy & Task Knowledge: a controlled baseline compiled into its own prompt section; never sent to participants. */
+export interface CsrPolicy { version:1; enabled:boolean; entries:PolicyEntry[] }
+export interface Scenario { promptVersion?:2|null; privateCustomerBackground?:string|null; csrPolicy?:CsrPolicy|null; id:string; name:string; customerBrief:string; facts:string; policies:string; requiredInformation:string; permittedAssistance:string; researcherChecklist:string }
 export interface Configuration { schemaVersion:1; id:string; name:string; revision:number; basePrompt:string; scenario:Scenario; modules:Module[] }
 export interface Compilation { prompt:string; sections:{id:string;label:string;text:string}[]; runtime:{targetDelayMs:number}; fingerprint:string; warnings:string[] }
 export interface Timing { targetDelayMs:number; modelLatencyMs:number; actualVisibleLatencyMs:number; submittedAt:string; displayedAt:string; visibilityAtSubmit:string; visibilityAtDisplay:string; backgrounded:boolean }

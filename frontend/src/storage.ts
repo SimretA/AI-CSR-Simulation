@@ -11,6 +11,8 @@ function hasDraftShape(value:unknown):boolean {
  const optionalText=(item:Record<string,unknown>,keys:string[])=>keys.every(key=>item[key]==null||typeof item[key]==='string');
  if(!record(value)||value.schemaVersion!==1||!text(value,['id','name','basePrompt'])||typeof value.revision!=='number'||!record(value.scenario)||!Array.isArray(value.modules))return false;
  if(!text(value.scenario,['id','name','customerBrief','facts','policies','requiredInformation','permittedAssistance','researcherChecklist']))return false;
+ const policy=value.scenario.csrPolicy;
+ if(policy!=null&&(!record(policy)||typeof policy.enabled!=='boolean'||!Array.isArray(policy.entries)||!policy.entries.every(entry=>record(entry)&&text(entry,['id','title','text']))))return false;
  return value.modules.every(module=>{
   if(!record(module)||!text(module,['id','name','definition','scope','exclusions','applicability','selectedOption'])||!['prompt','runtime'].includes(String(module.kind))||typeof module.enabled!=='boolean'||typeof module.order!=='number'||typeof module.revision!=='number'||!Array.isArray(module.options)||!record(module.evidence))return false;
   if(!module.options.every(option=>record(option)&&text(option,['key','label'])&&optionalText(option,['promptText'])&&(option.runtime==null||(record(option.runtime)&&typeof option.runtime.targetDelayMs==='number'))))return false;
@@ -33,6 +35,18 @@ export async function mergeImport(current:ExportBundle,input:unknown,validate:(i
  const valid=await validate(input);
  return {schemaVersion:1,configurations:[...current.configurations,...valid.configurations.map(c=>({...clone(c),id:newId()}))],
  conversations:[...current.conversations,...valid.conversations.map(c=>({...clone(c),id:newId(),messages:c.messages.map(m=>({...m,id:newId(),...(m.status==='pending'?{status:'cancelled' as const,error:'Imported unfinished turn. Retry manually.'}: {})}))}))]};
+}
+/** Drafts that the backend no longer accepts (for example one saved by an older build on the same address) are set aside here,
+ *  never deleted, so a researcher can load current defaults and still download the old draft. */
+export const SET_ASIDE_KEY='csat-prompt-stack:set-aside-drafts:v1';
+export interface SetAsideDraft { setAsideAt:string; reason:string; draft:unknown }
+export function readSetAside(storage:Pick<Storage,'getItem'>|undefined=undefined):SetAsideDraft[] {
+ try {const data:unknown=JSON.parse((storage??window.localStorage).getItem(SET_ASIDE_KEY)??'[]');return Array.isArray(data)?data as SetAsideDraft[]:[];}
+ catch {return [];}
+}
+export function setAsideDraft(draft:unknown,reason:string,storage:Pick<Storage,'getItem'|'setItem'>|undefined=undefined):string|null {
+ try {const target=storage??window.localStorage;target.setItem(SET_ASIDE_KEY,JSON.stringify([...readSetAside(target),{setAsideAt:new Date().toISOString(),reason,draft}]));return null;}
+ catch {return 'Browser storage is unavailable or full, so the old draft could not be set aside. Nothing was changed.';}
 }
 export function downloadJson(bundle:ExportBundle,name:string) {
  const url=URL.createObjectURL(new Blob([JSON.stringify(bundle,null,2)],{type:'application/json'}));

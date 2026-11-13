@@ -69,6 +69,8 @@ function Enter-CsatLock([string]$Root) {
 function Find-FreePort([int]$Start, [int]$Exclude = 0) {
     for ($candidate=$Start; $candidate -lt $Start+30; $candidate++) {
         if ($candidate -eq $Exclude) { continue }
+        # Any existing listener on the port (loopback or wildcard) belongs to another service; never share it.
+        if (@(Get-CsatListenerOwners $candidate).Count) { continue }
         $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$candidate)
         try { $listener.Start(); return $candidate }
         catch [Net.Sockets.SocketException] {
@@ -141,10 +143,11 @@ function Wait-CsatReady(
             -not @($apiOwners | Where-Object { $_ -notin $knownApi }).Count -and
             -not @($uiOwners | Where-Object { $_ -notin $knownUi }).Count) {
             try {
-                $api=Invoke-RestMethod "$apiUrl/api/health" -TimeoutSec 2
-                $proxy=Invoke-RestMethod "$uiUrl/api/health" -TimeoutSec 2
+                # Public probes only: /healthz needs no sign-in, and /api/auth/session proves the Vite proxy reaches this backend.
+                $api=Invoke-RestMethod "$apiUrl/healthz" -TimeoutSec 2
+                $proxy=Invoke-RestMethod "$uiUrl/api/auth/session" -TimeoutSec 2
                 $page=Invoke-WebRequest "$uiUrl/" -UseBasicParsing -TimeoutSec 2
-                if ($api.status -eq 'ok' -and $proxy.status -eq 'ok' -and $page.StatusCode -eq 200) { return }
+                if ($api.status -eq 'ok' -and $null -ne $proxy.authRequired -and $page.StatusCode -eq 200) { return }
             } catch [Net.WebException] {
                 $cause=$_.Exception
                 while ($cause -isnot [Net.WebException] -and $cause.InnerException) { $cause=$cause.InnerException }
