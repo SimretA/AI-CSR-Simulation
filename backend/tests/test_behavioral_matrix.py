@@ -28,9 +28,11 @@ def test_conditions_differ_only_in_the_two_target_module_sections(harness):
     assert len({c["fingerprint"] for c in compiled.values()}) == 4
     sections = {name: {s["id"]: s["text"] for s in c["sections"]} for name, c in compiled.items()}
     for name in "BCD":
-        assert sections[name].keys() == sections["A"].keys() == {"base", "scenario", f"module:{bm.COMPETENCE_MODULE}", f"module:{bm.EMOTIONAL_MODULE}"}
-        assert sections[name]["base"] == sections["A"]["base"]
-        assert sections[name]["scenario"] == sections["A"]["scenario"]
+        assert sections[name].keys() == sections["A"].keys() == {"base", "scenario", "policy", "behavior", f"module:{bm.COMPETENCE_MODULE}", f"module:{bm.EMOTIONAL_MODULE}"}
+        # Scenario facts, the shared CSR policy and the fixed framing are byte-identical in every cell of the design.
+        for shared in ("base", "scenario", "policy", "behavior"):
+            assert sections[name][shared] == sections["A"][shared]
+    assert sections["A"]["policy"].endswith(base["policyText"])
     assert sections["A"][f"module:{bm.EMOTIONAL_MODULE}"] == sections["B"][f"module:{bm.EMOTIONAL_MODULE}"]
     assert sections["A"][f"module:{bm.EMOTIONAL_MODULE}"] != sections["C"][f"module:{bm.EMOTIONAL_MODULE}"]
     assert sections["A"][f"module:{bm.COMPETENCE_MODULE}"] == sections["C"][f"module:{bm.COMPETENCE_MODULE}"]

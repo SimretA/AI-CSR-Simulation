@@ -1,5 +1,44 @@
 # Verification record
 
+## Configuration screen reduced to scenario, policy and five modules: 2026-11-19 (America/New_York)
+
+| Check | Result |
+| --- | --- |
+| Scope | Frontend only: the configuration panel, the module card, one menu entry, Session details, tests, smoke scripts and documentation. Not changed: backend, schema, compiler, `shared/defaults.json`, stored browser data |
+| Compiled prompts | For all ten single-module conditions (five modules, two conditions each) and the all-disabled prompt, section list, display delay, prompt text, prompt hash and configuration fingerprint are identical to copies frozen locally before this change; scenario, policy, base-prompt and module-definition hashes are identical; no backend source file changed |
+| Backend regression suite | 127 passed (unchanged suite) |
+| Frontend suite | 87 passed in 10 files. New and rewritten tests: three areas with their questions and nothing after them; exactly three scenario fields with private background and resolution criteria carried through edits; module card limited to switch, condition, position and instruction text; no entry point for the base prompt, custom modules or other advanced settings; detection of every active setting without a control; standard settings applied without deleting anything and only on request, keeping the older draft as a saved configuration and the frozen conversation unchanged |
+| Type check / production build | `npm run typecheck` and `npm run build` passed |
+| Headless Microsoft Edge, production build served by a separate backend instance on port 8031 with no model key | `browser-smoke.mjs` 9 groups, `configuration-smoke.mjs` 5 groups, `ui-tasks-smoke.mjs` 3 groups, updated for the simplified screen. A one-off script checked: a new draft shows three areas, five modules and no notice; all eight High/Low and I/We prompt conditions receive identical scenario and policy sections, with the policy once and no customer task, private background or resolution criteria; an older draft with a customized base prompt, earlier scenario text, CSR expertise Low and a custom module loads unconverted, compiles to the same prompt as before and is named item by item, as is its frozen conversation; Use standard settings keeps that draft whole as a saved configuration and leaves the conversation and its frozen prompt untouched; the tracked pre-unified-policy snapshot imports with its compilation and fingerprint unchanged |
+| Live model behavior | Not run and not needed: no prompt changed. No provider call was made (0 chat requests; the verification instance had an empty API key) |
+| Local services | The running backend (8030) and frontend (5173) were not restarted; the verification instance on 8031 was stopped afterwards. Before and after screenshots are local, under `.run/ui-simplification-2026-11-19/` |
+
+## Scenario simplified to a customer task and one case record: 2026-11-19 (America/New_York)
+
+| Check | Result |
+| --- | --- |
+| Scope | Default scenario text, the Scenario panel, tests, smoke script and documentation. Not changed: the schema, the compiler, the default CSR policy text, the policy editor, the six module definitions, the base prompt |
+| Backend regression suite | 127 passed locally (`backend/.venv/Scripts/python.exe -m pytest -q`). New tests: the default scenario layer is the case record alone with every case fact present and the earlier fields empty; customer task, private background and resolution criteria absent from the prompt; general rules present once, in the policy, and absent from the record; a draft and frozen conversation still carrying the earlier separate fields compile all of them and pass import validation; the unified scenario layout pinned as exact text |
+| Conditions | Existing test unchanged and passing: scenario and policy sections are identical across all five prompt modules x two conditions and the neutral prompt (11 distinct fingerprints) |
+| Frontend suite | 84 passed in 10 files (`npm test`). New tests: three main scenario fields and a collapsed researcher area, each field edits only itself, earlier fields shown and flagged only while they hold text, customer-task hint for earlier-format scenarios. One of seven full runs had a single failure in the existing policy save/reload test while a headless browser was starting on the same machine; it did not recur in four further full runs or four isolated runs |
+| Type check / production build | `npm run typecheck` and `npm run build` passed |
+| Headless Microsoft Edge, production build served by a separate backend instance on port 8031 with no model key | `browser-smoke.mjs` 9 groups (scenario checks added: three visible fields, researcher fields collapsed, case-record edit reaches the prompt and is saved, customer task, private background and resolution criteria never reach it), `configuration-smoke.mjs` 5 groups, `ui-tasks-smoke.mjs` 3 groups. A one-off script seeded a draft, a saved configuration and a frozen conversation carrying the earlier separate fields: all loaded unconverted, the two fields in use were flagged and editable, both prompts still contained them, and Load updated defaults brought in the consolidated scenario while keeping the earlier draft as a saved configuration and the conversation unchanged |
+| Live model behavior | Not run. No provider call was made (0 chat requests; the verification instance had an empty API key). The consolidated case record has not been observed with a live model, so it is not established that CSR behavior is unchanged by the rewording |
+| Local services | The running backend (8030) and frontend (5173) were not restarted: defaults are read per request and the frontend change arrived through the dev server. The verification instance on 8031 was stopped afterwards. Previous smoke screenshots were copied to `.run/before-scenario-simplification-2026-11-19/` before being regenerated |
+
+## Unified CSR policy and three-area configuration: 2026-11-19 (America/New_York)
+
+| Check | Result |
+| --- | --- |
+| Backend regression suite | 124 passed locally (`uv run pytest -q` in `backend/`), including local-only suites. New tracked tests: layered compilation (scenario, policy, behavioral instructions), identical scenario and policy sections across every High/Low and I/We condition, the policy text present exactly once, empty policy flagged, mixed policy formats rejected, earlier-format configurations compiling exactly as before, participant responses free of policy text |
+| Earlier-format compatibility | The default configuration as committed before this change (kept as a local fixture) still compiles to the baseline prompt hashes for all ten single-module conditions and the all-disabled prompt; the tracked legacy snapshot still round-trips through import validation unchanged |
+| Behavioral modules | The six built-in module definitions are byte-identical to the previous defaults (checked against the earlier defaults fixture) |
+| Frontend suite | 81 passed in 10 files locally (`npm test`). New tracked tests: single policy text field without switch or condition, reset limited to the policy with undo, preview, expertise under advanced settings, conversion of earlier-format drafts and saved configurations without rewriting saved work, policy saved and reloaded with the draft |
+| Type check / production build | `npm run typecheck` and `npm run build` passed |
+| Headless Microsoft Edge, production build served by the backend with no model key | `browser-smoke.mjs` 9 groups (one new: policy editor, preview, reset and undo, expertise under advanced settings), `configuration-smoke.mjs` 5 groups, `ui-tasks-smoke.mjs` 3 groups. A one-off script seeded a draft, a saved configuration and a frozen conversation in the earlier format against the real backend: draft converted once, saved records untouched and still valid after reload, reset limited to the policy |
+| Live model behavior | Not run. No provider call was made (0 chat requests; the verification server had an empty API key). The new default prompts have not been observed with a live model |
+| Not re-verified | Local-only measurement scripts written for the earlier policy switch were not updated or re-run (one of them needs paid calls). The hosted deployment was not touched |
+
 ## Weekly research tasks: module verification, policy layer, expertise module, hosted checks: 2026-11-11 (America/New_York)
 
 | Check | Result |

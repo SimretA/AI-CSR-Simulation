@@ -98,3 +98,95 @@ def test_module_order_field_controls_prompt_assembly_with_base_prompt_first(conf
     assert after.fingerprint != before.fingerprint
     # Module content is untouched by reordering: the sections differ only in position.
     assert sorted(section.text for section in after.sections) == sorted(section.text for section in before.sections)
+
+
+# --- Unified CSR policy (policyText) ------------------------------------------------------------------------------
+
+POLICY = "# Test Policy\n\n## General Rules\n\n- POLICY SENTINEL: confirm before changing anything."
+
+
+def test_unified_policy_compiles_as_scenario_policy_then_behavior(configuration):
+    legacy = compile_raw(configuration)
+    configuration["policyText"] = POLICY
+    result = compile_raw(configuration)
+    assert [section.id for section in result.sections] == ["base", "scenario", "policy", "behavior", "module:custom-clarity"]
+    assert [section.label for section in result.sections] == ["Role and Instruction Priority", "Scenario and Task Context: Fictional setup", "CSR Policy",
+                                                              "Behavioral Instructions", "Behavioral Module: Custom clarity"]
+    policy = result.sections[2].text
+    # The policy text is used verbatim, once, under fixed framing that gives it precedence over behavioral wording.
+    assert policy.endswith(POLICY) and result.prompt.count("POLICY SENTINEL") == 1
+    assert "identical in every experimental condition" in policy and "follow the policy and the facts" in policy
+    assert "They never change the scenario facts, the policy, the CSR's permissions" in result.sections[3].text
+    positions = [result.prompt.index(f"=== {section.label} ===") for section in result.sections]
+    assert positions == sorted(positions)
+    # Scenario facts stay in the scenario layer; researcher-only material stays out.
+    for text in ["The status light is blue.", "Ask for the light color.", "Explain setup.", "Do not claim completed actions.", "Connect a device."]:
+        assert text in result.sections[1].text
+    assert "SECRET RESEARCHER CHECKLIST" not in result.prompt
+    assert result.fingerprint != legacy.fingerprint
+
+
+def test_unified_scenario_layer_is_the_case_record_followed_by_any_earlier_fields(configuration):
+    """Pinned text: frozen conversations are re-validated against this layout, so it must not drift."""
+    configuration["policyText"] = POLICY
+    scenario = configuration["scenario"]
+    scenario.update(promptVersion=2, privateCustomerBackground="PRIVATE BACKGROUND", facts="## Device\n\n- The status light is blue.")
+    assert compile_raw(configuration).sections[1].text == (
+        "Scenario: Fictional setup\n\nFacts available to the CSR:\n## Device\n\n- The status light is blue.\n\n"
+        "Scenario-specific rules:\nDo not claim completed actions.\n\nInformation the customer may need to supply:\nAsk for the light color.\n\n"
+        "Available actions and alternatives:\nExplain setup.")
+    # A consolidated scenario leaves the earlier fields empty: the CSR receives the case record and nothing else.
+    scenario.update(policies="", requiredInformation=" ", permittedAssistance="")
+    result = compile_raw(configuration)
+    assert result.sections[1].text == "Scenario: Fictional setup\n\nFacts available to the CSR:\n## Device\n\n- The status light is blue."
+    for hidden in ["Connect a device.", "PRIVATE BACKGROUND", "SECRET RESEARCHER CHECKLIST"]:  # customer task, private background, resolution criteria
+        assert hidden not in result.prompt
+
+
+def test_unified_policy_and_scenario_are_identical_across_conditions(configuration):
+    configuration["policyText"] = POLICY
+    configuration["modules"][0]["options"][1]["promptText"] = "Use precise technical terms."
+    plain = compile_raw(configuration)
+    configuration["modules"][0]["selectedOption"] = "technical"
+    technical = compile_raw(configuration)
+    assert plain.fingerprint != technical.fingerprint
+    for index in range(4):  # role preamble, scenario, policy, behavioral framing
+        assert plain.sections[index] == technical.sections[index]
+    assert plain.sections[4].text != technical.sections[4].text
+    # With no behavioral module enabled the prompt is the shared layers only.
+    configuration["modules"][0]["enabled"] = False
+    neutral = compile_raw(configuration)
+    assert [section.id for section in neutral.sections] == ["base", "scenario", "policy"] and neutral.sections == plain.sections[:3]
+
+
+def test_empty_policy_is_flagged_and_mixed_policy_formats_are_rejected(configuration):
+    configuration["policyText"] = "  \n"
+    empty = compile_raw(configuration)
+    assert [section.id for section in empty.sections] == ["base", "scenario", "behavior", "module:custom-clarity"]
+    assert any("policy is empty" in warning for warning in empty.warnings)
+    configuration["policyText"] = POLICY
+    assert not any("policy is empty" in warning for warning in compile_raw(configuration).warnings)
+    configuration["scenario"]["policies"] = ""
+    assert "Scenario-specific rules" not in compile_raw(configuration).prompt  # blank scenario fields are omitted
+    configuration["scenario"]["csrPolicy"] = {"version": 1, "enabled": False, "entries": []}
+    with pytest.raises(ValidationError):
+        Configuration.model_validate(configuration)
+    del configuration["scenario"]["csrPolicy"]
+    configuration["policyText"] = 5
+    with pytest.raises(ValidationError):
+        Configuration.model_validate(configuration)
+
+
+def test_configurations_saved_before_the_unified_policy_compile_exactly_as_before(configuration):
+    """No policyText: the earlier layout, labels and optional topic-by-topic layer are preserved for saved work and frozen snapshots."""
+    assert "policyText" not in Configuration.model_validate(configuration).model_fields_set
+    plain = compile_raw(configuration)
+    assert [section.label for section in plain.sections] == ["Base Prompt", "Scenario: Fictional setup", "Custom clarity"]
+    assert "Scenario policies (take precedence over behavioral wording):\nDo not claim completed actions." in plain.prompt
+    configuration["scenario"]["csrPolicy"] = {"version": 1, "enabled": True, "entries": [{"id": "refunds", "title": "Refund eligibility", "text": "Not defined."}]}
+    layered = compile_raw(configuration)
+    assert [section.id for section in layered.sections] == ["base", "scenario", "csr-policy", "module:custom-clarity"]
+    assert layered.sections[2].label == "CSR Policy & Task Knowledge" and layered.sections[2].text.endswith("[Refund eligibility]\nNot defined.")
+    assert [section for section in layered.sections if section.id != "csr-policy"] == plain.sections
+    configuration["scenario"]["csrPolicy"]["enabled"] = False
+    assert compile_raw(configuration).prompt == plain.prompt

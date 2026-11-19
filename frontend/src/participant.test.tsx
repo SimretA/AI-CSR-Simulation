@@ -120,4 +120,30 @@ describe('researcher participant-session management',()=>{
   expect(vi.mocked(downloadJson).mock.calls.at(-1)![1]).toBe('participant-s1.json');
   expect(api.chat).not.toHaveBeenCalled();
  });
+ it('explains out-of-range label or message limit before sending, and shows the backend field hint when it rejects',async()=>{
+  vi.mocked(api.createParticipantSession).mockClear().mockRejectedValue(new ApiError('Invalid input or unsupported schema version. Check required fields, module IDs, options, and runtime ranges. Problem fields: maxMessages: Input should be less than or equal to 10000.',422,true));
+  render(<App/>);
+  await screen.findByText('Configured (untested)');
+  fireEvent.click(screen.getByText('Menu',{selector:'summary'}));
+  fireEvent.click(screen.getByRole('button',{name:'Participant sessions…'}));
+  const dialog=await screen.findByRole('dialog',{name:'Participant sessions'});
+  const label=within(dialog).getByLabelText('Label (participant ID or note)');const limit=within(dialog).getByLabelText('Message limit');
+  fireEvent.change(limit,{target:{value:'50000'}});
+  fireEvent.click(within(dialog).getByRole('button',{name:'Create link'}));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Message limit must be a whole number from 1 to 10,000.');
+  fireEvent.change(limit,{target:{value:'0'}});
+  fireEvent.click(within(dialog).getByRole('button',{name:'Create link'}));
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('Message limit must be a whole number from 1 to 10,000.');
+  fireEvent.change(limit,{target:{value:'30'}});
+  fireEvent.change(label,{target:{value:'P'.repeat(201)}});
+  fireEvent.click(within(dialog).getByRole('button',{name:'Create link'}));
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('Label must be 200 characters or fewer.');
+  expect(api.createParticipantSession).not.toHaveBeenCalled();
+  // Blank limit means the server default; a server-side rejection surfaces its field hint instead of the generic text alone.
+  fireEvent.change(label,{target:{value:'P02'}});fireEvent.change(limit,{target:{value:''}});
+  fireEvent.click(within(dialog).getByRole('button',{name:'Create link'}));
+  await waitFor(()=>expect(api.createParticipantSession).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(api.createParticipantSession).mock.calls[0][0]).not.toHaveProperty('maxMessages');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Problem fields: maxMessages');
+ });
 });

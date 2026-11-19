@@ -23,14 +23,28 @@ try {
  await page.goto(url);
  await expect(page.getByRole('heading', { name: 'CSAT Prompt Stack Playground' })).toBeVisible();
  await expect(page.getByRole('article', { name: 'Self-reference', exact: true })).toBeVisible();
- expect(await page.locator('.module-card').count()).toBe(6); // five style/runtime modules plus the exploratory expertise module
+ expect(await page.locator('.module-card').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label')))).toEqual(['Self-reference', 'Competence language', 'Emotional language', 'Small talk', 'Response speed']); // the five research dimensions and nothing else
  await expect(page.getByRole('heading', { name: 'Compiled prompt', exact: true })).not.toBeVisible();
  await expect(page.getByLabel('Fictional scenario preset')).toHaveCount(0);
- await expect(page.locator('.scenario-title')).toHaveText('Flight cancellation');
- await expect(page.getByLabel('Facts available to the CSR')).not.toBeVisible();
+ // Scenario: name, customer task and case record. Nothing else is editable there and nothing is collapsed.
+ const scenarioArea = page.locator('.scenario-overview'); // labels are matched within the scenario area; module text elsewhere repeats some of the words
+ await expect(scenarioArea.getByLabel('Scenario name')).toHaveValue('Flight cancellation');
+ await expect(scenarioArea.getByLabel('Customer task')).toHaveValue(/^You are Jordan Blake, the customer\./);
+ const caseRecord = scenarioArea.getByLabel('Case record (Markdown)');
+ await expect(caseRecord).toBeVisible();
+ for (const fact of ['Jordan Blake', 'UA-8821', 'UA 4492', 'UA 4510', 'UA 4521', 'UA-9934']) expect(await caseRecord.inputValue()).toContain(fact);
+ expect(await page.locator('.scenario-overview').locator('input:visible, textarea:visible').count()).toBe(3);
+ expect(await scenarioArea.locator('input, textarea').count()).toBe(3);
+ await expect(scenarioArea.locator('details')).toHaveCount(0);
+ for (const removed of ['Private customer background', 'Resolution criteria', 'Scenario-specific rules', 'Information the customer may need to supply', 'Available actions and alternatives']) await expect(scenarioArea.getByLabel(removed)).toHaveCount(0);
+ // No advanced entry point anywhere in the configuration panel, and a default draft carries no setting without a control.
+ expect(await page.locator('.stack-panel summary').evaluateAll(nodes => [...new Set(nodes.map(node => node.textContent))])).toEqual(['Preview', 'Instructions', 'Delay']);
+ for (const removed of [/Advanced/, /Base prompt/, /Add module/, /Add built-in/, /Restore defaults/, /Definitions and sources/, /CSR expertise/]) await expect(page.locator('.stack-panel').getByText(removed)).toHaveCount(0);
+ await expect(page.getByRole('status', { name: 'Settings not shown on this screen' })).toHaveCount(0);
  await expect(page.getByLabel('Configuration name')).not.toBeVisible();
- for (const card of await page.locator('.module-card').all()) {
-  await expect(card.getByLabel('Behavioral definition', {exact:true})).not.toBeVisible();
+ for (const card of await page.locator('.module-list .module-card').all()) {
+  await expect(card.getByLabel('Behavioral definition', {exact:true})).toHaveCount(0);
+  await expect(card.locator('details')).toHaveCount(1);
   await expect(card.locator(':scope > select')).toBeVisible();
  }
  const stackBox = await page.locator('.stack-panel').boundingBox();
@@ -39,12 +53,59 @@ try {
  await page.screenshot({ path: path.join(output, 'workspace-desktop.png'), fullPage: true });
  checks++;
 
+ // CSR policy: one shared Markdown document between the scenario and the behavioral modules.
+ expect(await page.locator('.stack-scroll h3').evaluateAll(hs => hs.slice(0, 3).map(h => h.textContent))).toEqual(['1Scenario', '2CSR Policy', '3Behavioral Modules']);
+ expect(await page.locator('.module-list .module-card').count()).toBe(5);
+ const policy = page.getByLabel('CSR policy (Markdown)');
+ await expect(policy).toBeVisible();
+ await expect(page.locator('.policy-editor').getByText('One Markdown document, identical in every condition.')).toBeVisible();
+ expect(await page.locator('.layer-heading > span:last-child').allTextContents()).toEqual(['What happened?', 'What rules must the agent follow?', 'How does the agent communicate?']);
+ await expect(page.locator('.policy-editor input[type=checkbox], .policy-editor select')).toHaveCount(0);
+ const defaultPolicy = await policy.inputValue();
+ for (const heading of ['## General Rules', '## Booking / Modifications', '## Refunds / Compensation', '## Escalation']) expect(defaultPolicy).toContain(heading);
+ await expect(page.getByRole('button', { name: 'Reset to default policy' })).toBeDisabled();
+ await policy.fill(defaultPolicy + '\n\n## Browser check\n\n- BROWSER POLICY MARKER');
+ await openPrompt();
+ await expect(page.getByTestId('compiled-prompt')).toContainText('BROWSER POLICY MARKER');
+ expect(await page.locator('[data-testid=compiled-prompt] h3').evaluateAll(hs => hs.map(h => h.textContent.replace(/^\d+/, '')))).toEqual(['Role and Instruction Priority', 'Scenario and Task Context: Flight cancellation', 'CSR Policy']);
+ await closePrompt();
+ await page.reload();
+ await expect(policy).toHaveValue(defaultPolicy + '\n\n## Browser check\n\n- BROWSER POLICY MARKER'); // saved with the draft
+ await page.locator('.policy-preview > summary').click();
+ await expect(page.locator('.markdown-preview').getByRole('heading', { name: 'Browser check' })).toBeVisible();
+ await page.locator('.policy-editor').screenshot({ path: path.join(output, 'policy-editor.png') });
+ await page.locator('.policy-preview > summary').click();
+ await page.getByRole('button', { name: 'Reset to default policy' }).click();
+ await expect(policy).toHaveValue(defaultPolicy);
+ await page.getByRole('button', { name: 'Undo reset' }).click();
+ await expect(policy).toHaveValue(/BROWSER POLICY MARKER/);
+ await page.getByRole('button', { name: 'Reset to default policy' }).click();
+ await expect(policy).toHaveValue(defaultPolicy);
+ // Scenario edits: the case record reaches the CSR prompt; the customer task, private background and resolution criteria never do.
+ const defaultRecord = await caseRecord.inputValue();
+ await caseRecord.fill(defaultRecord + '\n\n## Browser check\n\n- BROWSER CASE RECORD MARKER');
+ await scenarioArea.getByLabel('Customer task').fill('BROWSER CUSTOMER TASK MARKER');
+ // Private customer background and resolution criteria have no field, stay in the configuration, and stay out of the prompt.
+ const shipped = (await (await page.request.get(url + '/api/defaults')).json()).configuration.scenario;
+ expect(shipped.privateCustomerBackground.length).toBeGreaterThan(50); expect(shipped.researcherChecklist.length).toBeGreaterThan(50);
+ await openPrompt();
+ const scenarioSection = page.locator('[data-testid=compiled-prompt]');
+ await expect(scenarioSection).toContainText('BROWSER CASE RECORD MARKER');
+ for (const hidden of ['BROWSER CUSTOMER TASK MARKER', shipped.privateCustomerBackground, shipped.researcherChecklist, 'client pitch', 'Researcher-only reference']) await expect(scenarioSection).not.toContainText(hidden);
+ await closePrompt();
+ await expect(page.locator('.chat-panel')).toContainText('BROWSER CUSTOMER TASK MARKER'); // the customer still sees their task
+ await page.reload();
+ await expect(caseRecord).toHaveValue(/BROWSER CASE RECORD MARKER/); // saved with the draft
+ const draftScenario = await page.evaluate(() => JSON.parse(localStorage.getItem('csat-prompt-stack:v1')).draft.scenario);
+ expect(draftScenario.privateCustomerBackground).toBe(shipped.privateCustomerBackground); expect(draftScenario.researcherChecklist).toBe(shipped.researcherChecklist); // carried through edits untouched
+ await expect(page.getByRole('article', { name: 'CSR expertise / experience', exact: true })).toHaveCount(0);
+ expect(await page.evaluate(() => JSON.parse(localStorage.getItem('csat-prompt-stack:v1')).draft.modules.find(module => module.id === 'csr-expertise').enabled)).toBe(false); // still in the data, switched off
+ checks++;
+
  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
  await expect(page.getByText('Draft matches session', { exact: true })).toBeVisible();
  const initial = await page.getByLabel('Conversation history').inputValue();
- await page.locator('.base-editor > summary').click();
- const originalBase = await page.getByLabel('Base prompt instructions').inputValue();
- await page.getByLabel('Base prompt instructions').fill(originalBase + '\nBROWSER DRAFT ISOLATION MARKER');
+ await caseRecord.fill((await caseRecord.inputValue()) + '\n- BROWSER DRAFT ISOLATION MARKER');
  await expect(page.getByText('Draft changes pending', { exact: true })).toBeVisible();
  await openPrompt();
  await expect(page.getByTestId('compiled-prompt')).toContainText('BROWSER DRAFT ISOLATION MARKER');
@@ -59,20 +120,17 @@ try {
  await expect(page.getByRole('button', {name:'View Prompt'})).toBeFocused();
  checks++;
 
- await page.getByRole('button', { name: 'Add module', exact: true }).click();
- const custom = page.locator('.module-card').last();
- await custom.locator(':scope > details > summary').click();
- await custom.getByLabel('Module name', { exact: true }).fill('Browser custom dimension');
- await custom.getByText('Advanced', {exact:true}).click();
- await custom.getByLabel('High label', { exact: true }).fill('Concise');
- await custom.getByRole('group',{name:'Concise',exact:true}).getByRole('textbox',{name:'Prompt',exact:true}).fill('Use a short numbered list when providing multiple steps.');
- await custom.getByRole('checkbox', { name: 'Enable Browser custom dimension', exact: true }).check();
- await custom.getByText('Definitions and sources', {exact:true}).click();
- await expect(custom.getByLabel('Evidence limitations')).toBeVisible();
- await custom.getByRole('button',{name:'Move Browser custom dimension up',exact:true}).click();
+ // A behavioral module: switch, condition, position and the instruction text of each condition. No structural editing.
+ const smallTalk = page.getByRole('article', { name: 'Small talk', exact: true });
+ await smallTalk.locator(':scope > details > summary').click();
+ await smallTalk.getByRole('group',{name:'High',exact:true}).getByRole('textbox',{name:'Prompt',exact:true}).fill('Use a short numbered list when providing multiple steps.');
+ await smallTalk.getByRole('checkbox', { name: 'Enable Small talk', exact: true }).check();
+ await expect(smallTalk.getByRole('button')).toHaveCount(2); // the two reorder arrows only
+ await smallTalk.getByRole('button',{name:'Move Small talk up',exact:true}).click();
+ await expect(page.getByRole('status', { name: 'Settings not shown on this screen' })).toHaveCount(0); // everything changed here has a control
  await openPrompt();
  await expect(page.getByTestId('compiled-prompt')).toContainText('Use a short numbered list');
- await expect(page.getByTestId('compiled-prompt')).toContainText('Selected condition: Concise');
+ await expect(page.getByTestId('compiled-prompt')).toContainText('Selected condition: High');
  await closePrompt();
  checks++;
 
@@ -120,8 +178,10 @@ try {
  expect(afterDefaults.configurations).toHaveLength(beforeDefaults.configurations.length+1);
  expect(afterDefaults.configurations.at(-1).basePrompt).toBe(beforeDefaults.draft.basePrompt);
  expect(afterDefaults.draft.scenario.id).toBe('flight-cancellation');
- expect(afterDefaults.draft.modules.some(m=>m.name==='Browser custom dimension')).toBe(false);
- expect(afterDefaults.configurations.at(-1).modules.some(m=>m.name==='Browser custom dimension')).toBe(true);
+ const smallTalkHigh = configuration => configuration.modules.find(module => module.id === 'small-talk').options[0].promptText;
+ expect(smallTalkHigh(afterDefaults.draft)).not.toContain('numbered list');
+ expect(smallTalkHigh(afterDefaults.configurations.at(-1))).toContain('numbered list');
+ expect(afterDefaults.draft.modules.map(module => module.id)).toEqual(['self-reference', 'problem-solving-competence', 'emotional-language', 'small-talk', 'response-speed', 'csr-expertise']);
  checks++;
 
  await menu();

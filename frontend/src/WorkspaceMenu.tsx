@@ -5,7 +5,7 @@ interface Props {
  draft: Configuration; configurations: Configuration[]; saveBusy: boolean; importBusy: boolean; chatOnly: boolean;
  onLoadDefaults: () => void;
  onChange: (patch: Partial<Configuration>) => void; onSave: () => void; onLoad: (value: Configuration) => void;
- onExport: (all: boolean) => void; onImport: () => void; onChatOnly: () => void; onRefresh: () => void; onAddRuntime: () => void;
+ onExport: (all: boolean) => void; onImport: () => void; onChatOnly: () => void; onRefresh: () => void;
  authRequired: boolean; onSignOut: () => void; onParticipantSessions: () => void; onObserve: () => void;
  setAsideCount?: number; onDownloadSetAside?: () => void;
 }
@@ -32,7 +32,6 @@ export function WorkspaceMenu(props: Props) {
    <button onClick={()=>action(()=>props.onExport(true))}>Export all data</button>
    {Boolean(props.setAsideCount)&&props.onDownloadSetAside&&<button onClick={()=>action(props.onDownloadSetAside!)}>Download set-aside drafts ({props.setAsideCount})</button>}
    <div className="menu-divider"/>
-   <button onClick={()=>action(props.onAddRuntime)}>Add runtime delay module</button>
    <button onClick={()=>action(props.onChatOnly)} aria-pressed={props.chatOnly}>{props.chatOnly?'Show workspace':'Chat-only view'}</button>
    <button onClick={()=>action(props.onObserve)}>Observation record…</button>
    <button onClick={()=>action(props.onParticipantSessions)}>Participant sessions…</button>

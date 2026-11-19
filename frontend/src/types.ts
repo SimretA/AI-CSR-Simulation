@@ -3,10 +3,11 @@ export interface Evidence { sources:Source[]; originalDefinition:string; origina
 export interface Option { key:string; label:string; promptText?:string|null; runtime?:{targetDelayMs:number}|null }
 export interface Module { id:string; name:string; definition:string; scope:string; exclusions:string; applicability:string; kind:'prompt'|'runtime'; enabled:boolean; order:number; options:Option[]; selectedOption:string; revision:number; evidence:Evidence }
 export interface PolicyEntry { id:string; title:string; text:string }
-/** CSR Policy & Task Knowledge: a controlled baseline compiled into its own prompt section; never sent to participants. */
+/** Earlier topic-by-topic policy layer. Still read from saved configurations and snapshots; new drafts use Configuration.policyText. */
 export interface CsrPolicy { version:1; enabled:boolean; entries:PolicyEntry[] }
 export interface Scenario { promptVersion?:2|null; privateCustomerBackground?:string|null; csrPolicy?:CsrPolicy|null; id:string; name:string; customerBrief:string; facts:string; policies:string; requiredInformation:string; permittedAssistance:string; researcherChecklist:string }
-export interface Configuration { schemaVersion:1; id:string; name:string; revision:number; basePrompt:string; scenario:Scenario; modules:Module[] }
+/** policyText is the unified CSR policy: one Markdown document shared by every experimental condition. Absent only in configurations saved before it existed. */
+export interface Configuration { schemaVersion:1; id:string; name:string; revision:number; basePrompt:string; policyText?:string|null; scenario:Scenario; modules:Module[] }
 export interface Compilation { prompt:string; sections:{id:string;label:string;text:string}[]; runtime:{targetDelayMs:number}; fingerprint:string; warnings:string[] }
 export interface Timing { targetDelayMs:number; modelLatencyMs:number; actualVisibleLatencyMs:number; submittedAt:string; displayedAt:string; visibilityAtSubmit:string; visibilityAtDisplay:string; backgrounded:boolean }
 export interface ChatMessage { id:string; role:'user'|'assistant'; content:string; status:'complete'|'failed'|'cancelled'|'pending'; requestId?:string; actualModel?:string|null; error?:string; timing?:Timing }

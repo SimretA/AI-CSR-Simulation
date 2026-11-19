@@ -33,7 +33,7 @@ export function ObservationDialog({active,onClose}:Props) {
      <div><dt>Emotional language</dt><dd>{draft.emotionalLanguage}</dd></div>
      <div><dt>Competence language</dt><dd>{draft.competenceLanguage}</dd></div>
      <div><dt>All enabled conditions</dt><dd>{draft.conditions}</dd></div>
-     <div><dt>CSR policy layer</dt><dd>{draft.policyLayer}</dd></div>
+     <div><dt>CSR policy</dt><dd>{draft.policyLayer}</dd></div>
      <div><dt>Module order</dt><dd>{draft.moduleOrder}</dd></div>
     </dl>
     <Field label="Expected behavior (intended manipulation)" value={draft.expectedBehavior} onChange={expectedBehavior=>change({expectedBehavior})} rows={2}/>
