@@ -89,10 +89,10 @@ class PolicyEntry(StrictModel):
 
 
 class CsrPolicy(StrictModel):
-    """CSR Policy & Task Knowledge: what the CSR knows and which actions are permitted, organized by topic.
+    """Legacy topic-by-topic policy layer, superseded by Configuration.policyText.
 
-    A controlled baseline shared by every behavioral condition, kept apart from the style modules. When enabled it is
-    compiled into its own prompt section after the scenario; it never reaches participants."""
+    Still accepted and compiled exactly as before so configurations and frozen conversation snapshots saved with it keep
+    loading and keep their fingerprints. New configurations use policyText instead."""
     version: Literal[1]
     enabled: bool
     entries: Annotated[list[PolicyEntry], Field(max_length=50)]
@@ -128,6 +128,10 @@ class Configuration(StrictModel):
     name: NonBlank
     revision: Revision
     basePrompt: NonBlank
+    # The unified CSR policy: one Markdown document, domain-neutral, shared by every experimental condition.
+    # Optional so configurations saved before it existed keep their format and fingerprint; when present the
+    # compiler emits the layered prompt (scenario, policy, behavioral instructions).
+    policyText: Text | None = None
     scenario: Scenario
     modules: Annotated[list[Module], Field(max_length=100)]
 
@@ -146,6 +150,8 @@ class Configuration(StrictModel):
             raise ValueError("Module IDs must be unique.")
         if sum(module.enabled and module.kind == "runtime" for module in self.modules) > 1:
             raise ValueError("Enable only one response delay module.")
+        if self.policyText is not None and self.scenario.csrPolicy is not None:
+            raise ValueError("Use either policyText or the legacy scenario.csrPolicy, not both.")
         return self
 
 
@@ -157,7 +163,7 @@ class Section(StrictModel):
 
 class Compilation(StrictModel):
     prompt: Annotated[str, StringConstraints(max_length=20_000_000)]
-    sections: Annotated[list[Section], Field(max_length=103)]
+    sections: Annotated[list[Section], Field(max_length=104)]
     runtime: Runtime
     fingerprint: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
     warnings: Annotated[list[ShortText], Field(max_length=100)]

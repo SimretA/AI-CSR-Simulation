@@ -9,7 +9,7 @@ function hasDraftShape(value:unknown):boolean {
  const record=(item:unknown):item is Record<string,unknown>=>typeof item==='object'&&item!==null&&!Array.isArray(item);
  const text=(item:Record<string,unknown>,keys:string[])=>keys.every(key=>typeof item[key]==='string');
  const optionalText=(item:Record<string,unknown>,keys:string[])=>keys.every(key=>item[key]==null||typeof item[key]==='string');
- if(!record(value)||value.schemaVersion!==1||!text(value,['id','name','basePrompt'])||typeof value.revision!=='number'||!record(value.scenario)||!Array.isArray(value.modules))return false;
+ if(!record(value)||value.schemaVersion!==1||!text(value,['id','name','basePrompt'])||!optionalText(value,['policyText'])||typeof value.revision!=='number'||!record(value.scenario)||!Array.isArray(value.modules))return false;
  if(!text(value.scenario,['id','name','customerBrief','facts','policies','requiredInformation','permittedAssistance','researcherChecklist']))return false;
  const policy=value.scenario.csrPolicy;
  if(policy!=null&&(!record(policy)||typeof policy.enabled!=='boolean'||!Array.isArray(policy.entries)||!policy.entries.every(entry=>record(entry)&&text(entry,['id','title','text']))))return false;

@@ -73,3 +73,13 @@ describe('validated additive import and local persistence', () => {
  });
 
 });
+
+describe('saved drafts and the unified policy text',()=>{
+ const read=(draft:unknown)=>readSaved({getItem:()=>JSON.stringify({schemaVersion:1,draft,configurations:[],conversations:[],activeId:null})});
+ it('reads drafts with the policy document and drafts saved before it existed, and rejects a malformed one',()=>{
+  expect(read(configuration()).state?.draft.policyText).toBe(configuration().policyText);
+  const {policyText:_unused,...earlier}=configuration();
+  expect(read(earlier).state?.draft).toEqual(earlier);
+  expect(read({...configuration(),policyText:['not text']}).state).toBeNull();
+ });
+});

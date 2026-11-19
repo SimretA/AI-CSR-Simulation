@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Conversation, Health, Timing, Scenario } from './types';
 import { unresolvedTurn } from './chat';
+import { policyStatus } from './configuration';
 import { Notice } from './fields';
-interface Props {scenario:Scenario;draftChanged:boolean;active:Conversation|undefined;conversations:Conversation[];waiting:boolean;health:Health|null;newBusy:boolean;onNew:()=>void;onSwitch:(id:string|null)=>void;onSend:(message:string)=>void;onRetry:()=>void;onCancel:()=>void;onRefresh:()=>void;onObserve?:()=>void}
+interface Props {scenario:Scenario;hiddenInSnapshot?:string[];draftChanged:boolean;active:Conversation|undefined;conversations:Conversation[];waiting:boolean;health:Health|null;newBusy:boolean;onNew:()=>void;onSwitch:(id:string|null)=>void;onSend:(message:string)=>void;onRetry:()=>void;onCancel:()=>void;onRefresh:()=>void;onObserve?:()=>void}
 const seconds=(ms:number)=>(ms/1000).toFixed(2)+' s';
-export function ChatPanel({scenario,draftChanged,active,conversations,waiting,health,newBusy,onNew,onSwitch,onSend,onRetry,onCancel,onRefresh,onObserve}:Props) {
+export function ChatPanel({scenario,hiddenInSnapshot=[],draftChanged,active,conversations,waiting,health,newBusy,onNew,onSwitch,onSend,onRetry,onCancel,onRefresh,onObserve}:Props) {
  const [message,setMessage]=useState('');const bottom=useRef<HTMLDivElement>(null);const form=useRef<HTMLFormElement>(null);
  useEffect(()=>{setMessage('');},[active?.id]);
  useEffect(()=>{bottom.current?.scrollIntoView?.({block:'end',behavior:'smooth'});},[active?.messages.length,active?.id,waiting]);
@@ -23,7 +24,8 @@ export function ChatPanel({scenario,draftChanged,active,conversations,waiting,he
      <span className="snapshot-title">Active snapshot</span>
      <div className="condition-chips">{enabled.length?enabled.map(m=><span key={m.id}>{m.name}: <b>{m.options.find(o=>o.key===m.selectedOption)?.label??m.selectedOption}</b></span>):<span>All behavioral modules disabled</span>}</div>
      {enabled.length>0&&<dl className="condition-instructions" aria-label="Selected condition instructions">{enabled.map(m=>{const option=m.options.find(o=>o.key===m.selectedOption);return <div key={m.id}><dt>{m.name}: {option?.label??m.selectedOption} · instruction in this snapshot</dt><dd>{m.kind==='runtime'?'Runtime setting, not sent to the model: each reply is revealed after '+((option?.runtime?.targetDelayMs??0)/1000).toFixed(1)+' s or when it arrives, whichever is later.':option?.promptText}</dd></div>;})}</dl>}
-     <p className="snapshot-model">CSR policy &amp; task knowledge: {active.configuration.scenario.csrPolicy?(active.configuration.scenario.csrPolicy.enabled?'included in the prompt':'stored, switched off'):'not part of this snapshot'}</p>
+     <p className="snapshot-model">CSR policy: {policyStatus(active.configuration).detail}</p>
+     {hiddenInSnapshot.length>0&&<div className="snapshot-hidden" aria-label="Snapshot settings not shown on the configuration screen"><p className="snapshot-model">This snapshot differs from the standard configuration in settings the configuration screen does not show:</p><ul>{hiddenInSnapshot.map(item=><li key={item}>{item}</li>)}</ul></div>}
      <p className="snapshot-model">Requested model: <code>{active.requestedModel??'Not configured at creation'}</code></p>
      <p className="help">Revision {active.configuration.revision}. Changes to the draft apply to a new conversation.</p>
     </div></details>

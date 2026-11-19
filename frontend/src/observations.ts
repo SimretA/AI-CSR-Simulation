@@ -1,5 +1,5 @@
 import type { Conversation } from './types';
-import { newId } from './configuration';
+import { newId, policyStatus } from './configuration';
 /** Researcher observation records: browser-local, separate from conversations, exported as CSV or JSON. */
 export const OBSERVATIONS_KEY='csat-prompt-stack:observations:v1';
 export type ManipulationSuccess='Yes'|'Partial'|'No'|'Unclear';
@@ -28,7 +28,7 @@ export function prefill(conversation:Conversation,sequence:number):Observation {
   model:lastReply?.actualModel??conversation.requestedModel??'Not configured',
   scenario:conversation.configuration.scenario.name,
   emotionalLanguage:condition(conversation,'emotional-language'), competenceLanguage:condition(conversation,'problem-solving-competence'),
-  conditions:enabledConditions(conversation), policyLayer:conversation.configuration.scenario.csrPolicy?(conversation.configuration.scenario.csrPolicy.enabled?'On':'Off'):'Not present',
+  conditions:enabledConditions(conversation), policyLayer:policyStatus(conversation.configuration).label,
   moduleOrder:conversation.compilation.sections.map(s=>s.label).join(' > '),
   expectedBehavior:'', observedBehavior:'', manipulationSuccess:'Unclear', unexpectedBehavior:'', notes:'',
  };
