@@ -23,7 +23,7 @@ try {
  await page.goto(url);
  await expect(page.getByRole('heading', { name: 'CSAT Prompt Stack Playground' })).toBeVisible();
  await expect(page.getByRole('article', { name: 'Self-reference', exact: true })).toBeVisible();
- expect(await page.locator('.module-card').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label')))).toEqual(['Self-reference', 'Competence language', 'Emotional language', 'Small talk', 'Response speed']); // the five research dimensions and nothing else
+ expect(await page.locator('.module-list .module-card').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label')))).toEqual(['Self-reference', 'Competence language', 'Emotional language', 'Small talk', 'Response speed', 'CSR expertise / experience']); // the six built-in modules, in prompt order
  await expect(page.getByRole('heading', { name: 'Compiled prompt', exact: true })).not.toBeVisible();
  await expect(page.getByLabel('Fictional scenario preset')).toHaveCount(0);
  // Scenario: name, customer task and case record. Nothing else is editable there and nothing is collapsed.
@@ -39,7 +39,12 @@ try {
  for (const removed of ['Private customer background', 'Resolution criteria', 'Scenario-specific rules', 'Information the customer may need to supply', 'Available actions and alternatives']) await expect(scenarioArea.getByLabel(removed)).toHaveCount(0);
  // No advanced entry point anywhere in the configuration panel, and a default draft carries no setting without a control.
  expect(await page.locator('.stack-panel summary').evaluateAll(nodes => [...new Set(nodes.map(node => node.textContent))])).toEqual(['Preview', 'Instructions', 'Delay']);
- for (const removed of [/Advanced/, /Base prompt/, /Add module/, /Add built-in/, /Restore defaults/, /Definitions and sources/, /CSR expertise/]) await expect(page.locator('.stack-panel').getByText(removed)).toHaveCount(0);
+ for (const removed of [/Advanced/, /Base prompt/, /Add built-in/, /Restore defaults/, /Definitions and sources/, /Module name/, /Remove/]) await expect(page.locator('.stack-panel').getByText(removed)).toHaveCount(0);
+ // Three areas and no fourth. Add module is the last element of the behavioral modules, after every card; CSR expertise is the sixth card.
+ await expect(page.locator('.stack-layer')).toHaveCount(3);
+ expect(await page.locator('.stack-layer').nth(2).evaluate(layer => layer.lastElementChild.textContent)).toBe('+ Add module');
+ await expect(page.locator('.module-list').getByRole('checkbox', { name: 'Enable CSR expertise / experience', exact: true })).not.toBeChecked();
+ expect(await page.locator('.stack-panel input[type=checkbox]:checked').count()).toBe(0); // a default draft has every module off
  await expect(page.getByRole('status', { name: 'Settings not shown on this screen' })).toHaveCount(0);
  await expect(page.getByLabel('Configuration name')).not.toBeVisible();
  for (const card of await page.locator('.module-list .module-card').all()) {
@@ -55,7 +60,7 @@ try {
 
  // CSR policy: one shared Markdown document between the scenario and the behavioral modules.
  expect(await page.locator('.stack-scroll h3').evaluateAll(hs => hs.slice(0, 3).map(h => h.textContent))).toEqual(['1Scenario', '2CSR Policy', '3Behavioral Modules']);
- expect(await page.locator('.module-list .module-card').count()).toBe(5);
+ expect(await page.locator('.module-list .module-card').count()).toBe(6);
  const policy = page.getByLabel('CSR policy (Markdown)');
  await expect(policy).toBeVisible();
  await expect(page.locator('.policy-editor').getByText('One Markdown document, identical in every condition.')).toBeVisible();
@@ -98,8 +103,8 @@ try {
  await expect(caseRecord).toHaveValue(/BROWSER CASE RECORD MARKER/); // saved with the draft
  const draftScenario = await page.evaluate(() => JSON.parse(localStorage.getItem('csat-prompt-stack:v1')).draft.scenario);
  expect(draftScenario.privateCustomerBackground).toBe(shipped.privateCustomerBackground); expect(draftScenario.researcherChecklist).toBe(shipped.researcherChecklist); // carried through edits untouched
- await expect(page.getByRole('article', { name: 'CSR expertise / experience', exact: true })).toHaveCount(0);
- expect(await page.evaluate(() => JSON.parse(localStorage.getItem('csat-prompt-stack:v1')).draft.modules.find(module => module.id === 'csr-expertise').enabled)).toBe(false); // still in the data, switched off
+ await expect(page.getByRole('article', { name: 'CSR expertise / experience', exact: true })).toHaveCount(1);
+ expect(await page.evaluate(() => JSON.parse(localStorage.getItem('csat-prompt-stack:v1')).draft.modules.find(module => module.id === 'csr-expertise').enabled)).toBe(false); // off until a researcher switches it on
  checks++;
 
  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
@@ -134,6 +139,54 @@ try {
  await closePrompt();
  checks++;
 
+ // CSR expertise: an ordinary built-in card. High or Low is chosen independently of Competence language, and its arrows change the compiled prompt order.
+ const expertise = page.getByRole('article', { name: 'CSR expertise / experience', exact: true });
+ const promptText = async () => { await openPrompt(); const text = await page.getByTestId('compiled-prompt').innerText(); await closePrompt(); return text; };
+ await expect(expertise.getByRole('button')).toHaveCount(2); // the two reorder arrows, as on every built-in card
+ await expect(expertise.locator('summary')).toHaveText(['Instructions']);
+ await expect(expertise.getByRole('button', { name: 'Move CSR expertise / experience down', exact: true })).toBeDisabled(); // sixth and last by default
+ const withoutExpertise = await promptText();
+ expect(withoutExpertise).not.toContain('CSR expertise / experience');
+ await expertise.getByRole('checkbox', { name: 'Enable CSR expertise / experience', exact: true }).check();
+ await expertise.getByRole('combobox').selectOption('low');
+ await page.getByRole('checkbox', { name: 'Enable Competence language', exact: true }).check();
+ let compiledText = await promptText();
+ for (const present of ['Module: CSR expertise / experience', 'Low expertise (new, inexperienced CSR)', 'Module: Competence language', 'Selected condition: High']) expect(compiledText).toContain(present);
+ expect(compiledText).not.toContain('High expertise (experienced CSR)');
+ expect(compiledText.indexOf('Module: Competence language')).toBeLessThan(compiledText.indexOf('Module: CSR expertise / experience')); // default order: expertise last
+ for (let step = 0; step < 4; step++) await expertise.getByRole('button', { name: 'Move CSR expertise / experience up', exact: true }).click();
+ expect(await page.locator('.module-list .module-card').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label')))).toEqual(['Self-reference', 'CSR expertise / experience', 'Competence language', 'Small talk', 'Emotional language', 'Response speed']);
+ compiledText = await promptText();
+ expect(compiledText.indexOf('Module: CSR expertise / experience')).toBeLessThan(compiledText.indexOf('Module: Competence language')); // the prompt follows the cards
+ expect(compiledText.indexOf('Module: CSR expertise / experience')).toBeGreaterThan(compiledText.indexOf('=== Behavioral Instructions ==='));
+ await expertise.getByRole('combobox').selectOption('high');
+ compiledText = await promptText();
+ expect(compiledText).toContain('High expertise (experienced CSR)'); expect(compiledText).not.toContain('Low expertise (new, inexperienced CSR)');
+ await expertise.getByRole('combobox').selectOption('low');
+ await page.getByRole('checkbox', { name: 'Enable Competence language', exact: true }).uncheck();
+ // Add module: a custom module starts switched off with its fields open; the researcher names it and writes its conditions.
+ await page.getByRole('button', { name: 'Add module', exact: true }).click();
+ const custom = page.locator('.module-list .module-card').last();
+ await expect(custom.getByLabel('Module name', { exact: true })).toBeVisible();
+ await expect(custom.getByRole('checkbox')).not.toBeChecked();
+ await custom.getByLabel('Module name', { exact: true }).fill('Browser custom module');
+ await custom.getByLabel(/^Behavioral definition/).fill('BROWSER CUSTOM DEFINITION MARKER');
+ await custom.getByRole('group', { name: 'High', exact: true }).getByLabel('Condition name', { exact: true }).fill('Formal');
+ await custom.getByRole('group', { name: 'Formal', exact: true }).getByRole('textbox', { name: 'Prompt', exact: true }).fill('BROWSER CUSTOM FORMAL MARKER');
+ await custom.getByRole('button', { name: 'Add condition', exact: true }).click();
+ await custom.getByRole('group', { name: 'New condition', exact: true }).getByRole('textbox', { name: 'Prompt', exact: true }).fill('BROWSER CUSTOM THIRD MARKER');
+ expect(await promptText()).not.toContain('BROWSER CUSTOM'); // written but still switched off: nothing reaches the prompt
+ await page.getByRole('checkbox', { name: 'Enable Browser custom module', exact: true }).check();
+ compiledText = await promptText();
+ for (const present of ['Module: Browser custom module', 'BROWSER CUSTOM DEFINITION MARKER', 'Selected condition: Formal', 'BROWSER CUSTOM FORMAL MARKER', 'Low expertise (new, inexperienced CSR)']) expect(compiledText).toContain(present);
+ expect(compiledText).not.toContain('BROWSER CUSTOM THIRD MARKER');
+ expect(await page.locator('.module-list .module-card').count()).toBe(7);
+ expect(await page.locator('.stack-layer').nth(2).evaluate(layer => layer.lastElementChild.textContent)).toBe('+ Add module'); // still below the new card
+ for (const builtin of await page.locator('.module-list .module-card').all()) if (await builtin.getAttribute('aria-label') !== 'Browser custom module') await expect(builtin.getByText(/Module name|Remove|Add condition/)).toHaveCount(0);
+ await expect(page.getByRole('status', { name: 'Settings not shown on this screen' })).toHaveCount(0); // both have controls, so neither is an unseen setting
+ await page.locator('.stack-panel').screenshot({ path: path.join(output, 'expertise-and-custom-module.png') });
+ checks++;
+
  await menu();
  await page.getByLabel('Configuration name', { exact: true }).fill('Original saved configuration');
  await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
@@ -150,6 +203,13 @@ try {
  expect(bundle.configurations.some(c => c.name === 'Original saved configuration')).toBe(true);
  expect(bundle.configurations.some(c => c.name === 'Edited working draft')).toBe(true);
  expect(bundle.conversations).toHaveLength(1);
+ for (const name of ['Original saved configuration', 'Edited working draft']) { // the custom module and the expertise condition are saved, loaded and exported with the configuration
+  const modules = bundle.configurations.find(c => c.name === name).modules;
+  expect(modules.find(module => module.name === 'Browser custom module')).toMatchObject({ enabled: true, kind: 'prompt' });
+  expect(modules.find(module => module.name === 'Browser custom module').options.map(option => option.label)).toEqual(['Formal', 'Low', 'New condition']);
+  expect(modules.find(module => module.id === 'csr-expertise')).toMatchObject({ enabled: true, selectedOption: 'low', order: 1 }); // its new position is saved and exported
+ }
+ expect(bundle.conversations[0].configuration.modules.every(module => !module.enabled)).toBe(true); // the conversation frozen earlier is unaffected
  expect(bundle.conversations[0].compilation.prompt).not.toContain('BROWSER DRAFT ISOLATION MARKER');
  expect(bundle.conversations[0].configuration.modules[0].evidence.localVerification).toBe('verified');
  Object.assign(bundle.configurations[0].modules[0].evidence.sources[0], { authors: null, year: null, url: null, doi: null, excerpt: null });
@@ -166,6 +226,13 @@ try {
  await expect(page.getByRole('heading',{name:'Conversation',exact:true})).toBeVisible();
  expect(await page.getByLabel('Conversation history').locator('option').count()).toBe(3);
  expect(await page.getByLabel('Conversation history').inputValue()).toBe(initial);
+ // The imported configuration is the draft after a reload: its custom module is still there and still editable.
+ const reloadedCustom = page.getByRole('article', { name: 'Browser custom module', exact: true });
+ await expect(reloadedCustom.getByRole('checkbox')).toBeChecked();
+ await reloadedCustom.locator(':scope > details > summary').click();
+ await expect(reloadedCustom.getByRole('group', { name: 'Formal', exact: true }).getByRole('textbox', { name: 'Prompt', exact: true })).toHaveValue('BROWSER CUSTOM FORMAL MARKER');
+ await expect(page.getByRole('article', { name: 'CSR expertise / experience', exact: true }).getByRole('combobox')).toHaveValue('low');
+ expect(await page.locator('.module-list .module-card').evaluateAll(cards => cards.map(card => card.getAttribute('aria-label')))).toEqual(['Self-reference', 'CSR expertise / experience', 'Competence language', 'Small talk', 'Emotional language', 'Response speed', 'Browser custom module']); // the imported order, expertise second
  expect(liveChatAttempts).toBe(0);
  checks++;
 
@@ -182,6 +249,8 @@ try {
  expect(smallTalkHigh(afterDefaults.draft)).not.toContain('numbered list');
  expect(smallTalkHigh(afterDefaults.configurations.at(-1))).toContain('numbered list');
  expect(afterDefaults.draft.modules.map(module => module.id)).toEqual(['self-reference', 'problem-solving-competence', 'emotional-language', 'small-talk', 'response-speed', 'csr-expertise']);
+ expect(afterDefaults.draft.modules.every(module => !module.enabled)).toBe(true); // the defaults carry no custom module and no active condition
+ expect(afterDefaults.configurations.at(-1).modules.some(module => module.name === 'Browser custom module')).toBe(true); // the replaced draft keeps its custom module
  checks++;
 
  await menu();

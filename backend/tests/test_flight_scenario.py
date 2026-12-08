@@ -205,3 +205,65 @@ def test_policy_reaches_the_model_but_never_the_participant():
         assert detail['conversation']['configuration']['policyText'] == config['policyText']
         bundle = {'schemaVersion': 1, 'configurations': [config], 'conversations': [detail['conversation']]}
         assert client.post('/api/validate-import', json=bundle).json() == bundle
+
+
+def test_expertise_and_custom_modules_are_opt_in_and_change_nothing_else():
+    """The default configuration sends no module text. CSR expertise and a researcher-made module each add exactly their own
+    section when switched on, leave the role, scenario and policy text byte-identical, and stay independent of Competence language."""
+    with client_for() as client:
+        config = client.get('/api/defaults').json()['configuration']
+        compiled = lambda value: client.post('/api/compile', json=value).json()
+        neutral = compiled(config)
+        assert [m['id'] for m in config['modules'] if m['enabled']] == []
+        assert [s['id'] for s in neutral['sections']] == ['base', 'scenario', 'policy']
+        expertise = next(m for m in config['modules'] if m['id'] == 'csr-expertise')
+        competence = next(m for m in config['modules'] if m['id'] == 'problem-solving-competence')
+        assert expertise['name'] not in neutral['prompt'] and all(o['promptText'] not in neutral['prompt'] for o in expertise['options'])
+        prompts = {}
+        for condition in ('high', 'low'):
+            chosen = copy.deepcopy(config)
+            next(m for m in chosen['modules'] if m['id'] == 'csr-expertise').update(enabled=True, selectedOption=condition)
+            result = compiled(chosen)
+            assert [s['id'] for s in result['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:csr-expertise']
+            assert result['sections'][:3] == neutral['sections'] and result['runtime'] == neutral['runtime']
+            texts = {o['key']: o['promptText'] for o in expertise['options']}
+            assert texts[condition] in result['sections'][-1]['text']
+            assert texts['low' if condition == 'high' else 'high'] not in result['prompt']
+            assert all(o['promptText'] not in result['prompt'] for o in competence['options'])
+            prompts[condition] = result['prompt']
+        assert prompts['high'] != prompts['low']
+        # Expertise and Competence language are set independently: each contributes only its own selected condition.
+        both = copy.deepcopy(config)
+        next(m for m in both['modules'] if m['id'] == 'csr-expertise').update(enabled=True, selectedOption='low')
+        next(m for m in both['modules'] if m['id'] == 'problem-solving-competence').update(enabled=True, selectedOption='high')
+        result = compiled(both)
+        assert [s['id'] for s in result['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:problem-solving-competence', 'module:csr-expertise']
+        assert result['sections'][-1]['text'] in prompts['low']
+        # Expertise takes part in the one module order: moved ahead of Competence language, it is compiled ahead of it,
+        # with the same section texts and a different fingerprint. Unmoved configurations keep theirs.
+        moved = copy.deepcopy(both)
+        orders = {m['id']: m['order'] for m in moved['modules']}
+        for m in moved['modules']:
+            m['order'] = 1 if m['id'] == 'csr-expertise' else m['order'] + 1 if m['order'] >= 1 else m['order']
+        assert sorted(m['order'] for m in moved['modules']) == sorted(orders.values())
+        reordered = compiled(moved)
+        assert [s['id'] for s in reordered['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:csr-expertise', 'module:problem-solving-competence']
+        assert sorted(s['text'] for s in reordered['sections']) == sorted(s['text'] for s in result['sections'])
+        assert reordered['fingerprint'] != result['fingerprint'] and compiled(both)['fingerprint'] == result['fingerprint']
+        # A module as the Add module button creates it: valid while switched off, compiled only once switched on.
+        custom = {'id': '8d0c2c5e-3f0b-4f0e-9a43-0c5a3c1f7b11', 'name': 'Custom module', 'definition': 'Describe the behavior this module controls.',
+                  'scope': 'Only the documented behavior.', 'exclusions': 'Preserve facts, permitted actions, and basic courtesy.',
+                  'applicability': 'When relevant to the customer service task.', 'kind': 'prompt', 'enabled': False, 'order': 6, 'selectedOption': 'high', 'revision': 1,
+                  'options': [{'key': 'high', 'label': 'High', 'promptText': 'CUSTOM HIGH SENTINEL'}, {'key': 'low', 'label': 'Low', 'promptText': 'CUSTOM LOW SENTINEL'}],
+                  'evidence': {'sources': [], 'originalDefinition': 'Not established.', 'originalMeasurement': 'Not established.', 'adaptation': 'Researcher-authored prototype instructions.',
+                               'limitations': 'Provisional manipulation; generated behavior is not validated.', 'examplesAuthorCreated': True, 'localVerification': 'not-applicable', 'behavioralValidation': 'not-validated'}}
+        added = copy.deepcopy(config)
+        added['modules'].append(custom)
+        off = compiled(added)
+        assert off['prompt'] == neutral['prompt'] and off['fingerprint'] != neutral['fingerprint']
+        added['modules'][-1].update(enabled=True, selectedOption='low')
+        on = compiled(added)
+        assert [s['id'] for s in on['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:' + custom['id']]
+        assert on['sections'][:3] == neutral['sections'] and 'CUSTOM LOW SENTINEL' in on['prompt'] and 'CUSTOM HIGH SENTINEL' not in on['prompt']
+        bundle = {'schemaVersion': 1, 'configurations': [added], 'conversations': []}
+        assert client.post('/api/validate-import', json=bundle).json() == bundle

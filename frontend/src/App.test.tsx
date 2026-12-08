@@ -49,16 +49,16 @@ describe('complete application configuration flow',()=>{
   expect(screen.getByText('Draft changes pending')).toBeInTheDocument();
   expect(api.chat).not.toHaveBeenCalled();
  });
- it('has no entry point for custom modules, the base prompt or any other advanced setting',async()=>{
+ it('offers Add module, and no entry point for the base prompt or any other advanced setting',async()=>{
   const clean={...configuration(),scenario:{...configuration().scenario,policies:'',requiredInformation:'',permittedAssistance:''},modules:[createModule(0)]};
   vi.mocked(api.defaults).mockResolvedValue({configuration:clean,scenarios:[clean.scenario]});
   render(<App/>);await screen.findByText('Model not configured');
   expect(screen.getAllByRole('article')).toHaveLength(1);
   expect([...new Set([...document.querySelectorAll('.stack-panel summary')].map(node=>node.textContent))]).toEqual(['Preview','Instructions']);
-  expect([...document.querySelectorAll('.stack-panel button')].map(node=>node.getAttribute('aria-label')??node.textContent)).toEqual(['Reset to default policy','Move Custom module up','Move Custom module down']);
+  expect([...document.querySelectorAll('.stack-panel button')].map(node=>node.getAttribute('aria-label')??node.textContent)).toEqual(['Reset to default policy','Move Custom module up','Move Custom module down','+ Add module']);
   expect(screen.queryByRole('status',{name:'Settings not shown on this screen'})).not.toBeInTheDocument(); // a draft made from the defaults carries nothing unseen
   fireEvent.click(screen.getByText('Menu',{selector:'summary'}));
-  for(const name of [/Add/,/Restore/,/Remove/])expect(screen.queryByRole('button',{name})).not.toBeInTheDocument();
+  for(const name of [/Add built-in/,/Add condition/,/Restore/,/Remove/])expect(screen.queryByRole('button',{name})).not.toBeInTheDocument();
  });
 
  it('validates named configurations before saving so invalid drafts cannot hide valid sessions on reload',async()=>{
@@ -81,6 +81,50 @@ describe('complete application configuration flow',()=>{
   const bundle=vi.mocked(downloadJson).mock.calls.at(-1)![0];
   expect(bundle.configurations.map(c=>c.name)).toEqual(['Revised draft','Test configuration']);
   expect(new Set(bundle.configurations.map(c=>c.id)).size).toBe(2);
+ });
+ it('compiles, saves, reloads and exports a custom module and a reordered expertise module, and keeps them across a page reload',async()=>{
+  const standard:Configuration={...configuration(),scenario:{...configuration().scenario,policies:'',requiredInformation:'',permittedAssistance:''},modules:[{...createModule(0),id:'emotional-language',name:'Emotional language'},{...createModule(1),id:'csr-expertise',name:'CSR expertise / experience'}]};
+  vi.mocked(api.defaults).mockResolvedValue({configuration:standard,scenarios:[standard.scenario]});
+  const cards=()=>screen.getAllByRole('article').map(article=>article.getAttribute('aria-label'));
+  const conditions=(value:Configuration)=>value.modules.map(module=>[module.name,module.enabled,module.selectedOption,module.order]);
+  const view=render(<App/>);await screen.findByText('Model not configured');
+  expect(cards()).toEqual(['Emotional language','CSR expertise / experience']);
+  fireEvent.click(screen.getByRole('button',{name:'Add module'}));
+  fireEvent.change(screen.getByLabelText('Module name'),{target:{value:'Politeness'}});
+  fireEvent.click(screen.getByRole('checkbox',{name:'Enable Politeness'}));
+  fireEvent.click(screen.getByRole('checkbox',{name:'Enable CSR expertise / experience'}));
+  fireEvent.change(screen.getByRole('combobox',{name:'Condition for CSR expertise / experience'}),{target:{value:'low'}});
+  fireEvent.click(screen.getByRole('button',{name:'Move CSR expertise / experience up'})); // expertise moves ahead of Emotional language in the prompt order
+  expect(cards()).toEqual(['CSR expertise / experience','Emotional language','Politeness']);
+  const expected=[['CSR expertise / experience',true,'low',0],['Emotional language',false,'high',1],['Politeness',true,'high',2]];
+  // The draft that compiles and is stored is the one on the screen; nothing here is listed as an unseen setting.
+  await waitFor(()=>expect(conditions(vi.mocked(api.compile).mock.calls.at(-1)![0])).toEqual(expected));
+  expect(screen.queryByRole('status',{name:'Settings not shown on this screen'})).not.toBeInTheDocument();
+  const stored=()=>JSON.parse(localStorage.getItem('csat-prompt-stack:v1')!);
+  expect(conditions(stored().draft)).toEqual(expected);
+  fireEvent.click(screen.getByText('Menu',{selector:'summary'}));
+  fireEvent.click(screen.getByRole('button',{name:'Save configuration'}));
+  const saved=await screen.findByLabelText('Saved configurations');
+  // Change the draft, then load the saved configuration: the custom module and the expertise condition come back.
+  fireEvent.click(screen.getByRole('button',{name:'Remove module'}));fireEvent.click(screen.getByRole('button',{name:'Remove'}));
+  fireEvent.click(screen.getByRole('checkbox',{name:'Enable CSR expertise / experience'}));
+  fireEvent.click(screen.getByRole('button',{name:'Move CSR expertise / experience down'}));
+  expect(cards()).toEqual(['Emotional language','CSR expertise / experience']);
+  expect(stored().configurations).toHaveLength(1);expect(conditions(stored().configurations[0])).toEqual(expected); // the saved copy is not touched by later edits
+  fireEvent.change(saved,{target:{value:(saved as HTMLSelectElement).options[1].value}});
+  expect(cards()).toEqual(['CSR expertise / experience','Emotional language','Politeness']); // the saved order comes back, expertise first
+  expect(screen.getByRole('checkbox',{name:'Enable Politeness'})).toBeChecked();
+  expect(screen.getByRole('combobox',{name:'Condition for CSR expertise / experience'})).toHaveValue('low');
+  fireEvent.click(screen.getByRole('button',{name:'Export configurations'}));
+  const bundle=vi.mocked(downloadJson).mock.calls.at(-1)![0];
+  expect(bundle.configurations.map(conditions)).toEqual([expected,expected]);
+  // A reload restores the same draft, and the custom module is still editable.
+  view.unmount();render(<App/>);await screen.findByText('Model not configured');
+  expect(cards()).toEqual(['CSR expertise / experience','Emotional language','Politeness']);
+  fireEvent.click(within(screen.getByRole('article',{name:'Politeness'})).getByText('Edit module'));
+  fireEvent.change(screen.getByLabelText('Module name'),{target:{value:'Formality'}});
+  expect(screen.getByRole('article',{name:'Formality'})).toBeInTheDocument();
+  expect(api.chat).not.toHaveBeenCalled();
  });
 
 });
@@ -246,20 +290,21 @@ it('names settings an older draft carries without a control, and returns to stan
  const stored=()=>JSON.parse(localStorage.getItem(KEY)!);
  render(<App/>);
  const notice=await screen.findByRole('status',{name:'Settings not shown on this screen'});
- expect(within(notice).getAllByRole('listitem').map(item=>item.textContent)).toEqual(['The base prompt differs from the standard one.','The earlier scenario field "Available actions and alternatives" holds text.','The experimental module "CSR expertise / experience" is enabled (Low).']);
- expect(screen.getAllByRole('article').map(article=>article.getAttribute('aria-label'))).toEqual(['Emotional language']);
+ expect(within(notice).getAllByRole('listitem').map(item=>item.textContent)).toEqual(['The base prompt differs from the standard one.','The earlier scenario field "Available actions and alternatives" holds text.']);
+ expect(screen.getAllByRole('article').map(article=>article.getAttribute('aria-label'))).toEqual(['Emotional language','CSR expertise / experience']);
+ expect(screen.getByRole('checkbox',{name:'Enable CSR expertise / experience'})).toBeChecked(); // the expertise condition the older draft carries is shown, not hidden
  // Opening the draft changes nothing: the full configuration, hidden settings included, is still what compiles.
  await waitFor(()=>expect(api.compile).toHaveBeenLastCalledWith(expect.objectContaining({basePrompt:'My own role statement.'}),expect.any(AbortSignal)));
  expect(stored().draft).toEqual(older);
  // The frozen conversation says the same about its own snapshot.
- expect(screen.getByLabelText('Snapshot settings not shown on the configuration screen')).toHaveTextContent('The experimental module "CSR expertise / experience" is enabled (Low).');
+ expect(screen.getByLabelText('Snapshot settings not shown on the configuration screen')).toHaveTextContent('The base prompt differs from the standard one.');
  fireEvent.click(within(notice).getByRole('button',{name:'Use standard settings'}));
  await screen.findByText(/Standard settings applied/);
  expect(screen.queryByRole('status',{name:'Settings not shown on this screen'})).not.toBeInTheDocument();
  const saved=stored();
  expect(saved.draft).toMatchObject({name:'Older study',basePrompt:standard.basePrompt,policyText:standard.policyText});
  expect(saved.draft.scenario).toMatchObject({facts:standard.scenario.facts+'\n\n## Available actions and alternatives\n\nOffer the 8:00 AM flight.',permittedAssistance:'',privateCustomerBackground:'Private stakes',researcherChecklist:standard.scenario.researcherChecklist});
- expect(saved.draft.modules.map((module:{id:string;enabled:boolean;selectedOption:string})=>[module.id,module.enabled,module.selectedOption])).toEqual([['emotional-language',true,'high'],['csr-expertise',false,'low']]);
+ expect(saved.draft.modules.map((module:{id:string;enabled:boolean;selectedOption:string})=>[module.id,module.enabled,module.selectedOption])).toEqual([['emotional-language',true,'high'],['csr-expertise',true,'low']]); // conditions that have a control are kept
  // The older draft is kept whole as a saved configuration; the frozen conversation is untouched.
  expect(saved.configurations).toHaveLength(1);
  expect({...saved.configurations[0],id:'older'}).toEqual(older);

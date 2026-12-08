@@ -1,5 +1,19 @@
 # Verification record
 
+## CSR expertise and Add module restored to the behavioral modules: 2026-11-20 (America/New_York)
+
+| Check | Result |
+| --- | --- |
+| Scope | Frontend only: the configuration panel, the module card, the helpers for reordering and for naming settings without a control, tests, smoke scripts and documentation. Not changed: backend source, schema, compiler, `shared/defaults.json`, stored browser data |
+| Audit | Both features were hidden, not removed: the expertise module was still in the defaults (off) and custom modules still compiled, validated, saved, loaded, exported and imported. The compiler sorts every module by `(order, id)` and has no expertise-specific path. The older `csat-prompt-stack` project has the same Add module workflow and no expertise module |
+| Compiled prompts | For the ten single-module conditions and the all-disabled prompt of the latest experiment, section list, display delay, prompt text, prompt hash and configuration fingerprint are identical to its locally frozen record, as are the scenario, policy, base-prompt and all six module-definition hashes and the default module order |
+| Backend regression suite | 128 passed. New tracked test: the default prompt has no module section; expertise High or Low and a module as Add module creates it each add only their own section, with role, scenario and policy text byte-identical; expertise and Competence language combine independently; expertise given an earlier `order` is compiled ahead of Competence language with the same section texts and a different fingerprint, while the unmoved configuration keeps its fingerprint; a switched-off custom module leaves the prompt unchanged; the configuration passes import validation |
+| Frontend suite | 91 passed in 10 files. New and rewritten tests: three areas and no fourth; expertise as a card inside the module list with exactly switch, condition, Instructions and two arrows; its arrows change `order` and nothing else about it; Add module as the last element after every card, also after a module is added; a new module switched off, opened, named, defined, given conditions, enabled; added fields only on custom cards; removal after a second confirmation and never for built-ins; an existing custom module still editable; a draft without the expertise module unchanged on opening, named as missing and completed only by Use standard settings; enabled expertise and custom modules not listed as unseen settings and untouched by Use standard settings; an edited expertise definition still listed; a custom module and a reordered expertise module compiled, stored, saved, loaded, exported and restored after a reload in the saved order |
+| Type check / production build | `npm run typecheck` and `npm run build` passed |
+| Headless Microsoft Edge, production build served by a separate backend instance on port 8031 with no model key | `browser-smoke.mjs` 10 groups (one new: six built-in cards with Add module last; expertise High/Low in the compiled prompt independent of Competence language; moving the expertise card ahead of Competence language moves its section ahead in View Prompt; a custom module created, written, enabled and compiled; the reordered expertise module and the custom module saved, exported, imported and still in place and editable after a reload), `configuration-smoke.mjs` 5 groups, `ui-tasks-smoke.mjs` 3 groups |
+| Live model behavior | Not run: no prompt changed, and no new evidence about expertise behavior was collected. No provider call was made (0 chat requests; the verification instance had an empty API key) |
+| Local services | The running backend (8030) and frontend (5173) were not restarted; the verification instance on 8031 was stopped afterwards. Screenshots are local, under `.run/restored-expertise-add-module-2026-11-20/` |
+
 ## Configuration screen reduced to scenario, policy and five modules: 2026-11-19 (America/New_York)
 
 | Check | Result |

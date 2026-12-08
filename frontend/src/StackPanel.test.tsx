@@ -20,7 +20,7 @@ describe('prompt module reordering', () => {
   render(<Harness initial={draft}/>);
   return draft;
  };
- it('shows three areas in order, each with its question, and nothing after the behavioral modules',()=>{
+ it('shows three areas in order, each with its question, ending with the Add module button',()=>{
   setup();
   const follows=(first:Element,second:Element)=>Boolean(first.compareDocumentPosition(second)&Node.DOCUMENT_POSITION_FOLLOWING);
   const scenario=document.querySelector('.scenario-overview')!;const policy=document.querySelector('.policy-editor')!;
@@ -29,9 +29,10 @@ describe('prompt module reordering', () => {
   expect(screen.getAllByRole('heading',{level:3}).map(heading=>heading.textContent)).toEqual(['1Scenario','2CSR Policy','3Behavioral Modules']);
   expect([...document.querySelectorAll('.layer-heading > span')].map(node=>node.textContent)).toEqual(['What happened?','What rules must the agent follow?','How does the agent communicate?']);
   expect(document.querySelector('.stack-scroll')!.lastElementChild).toBe(firstCard.closest('.stack-layer'));
-  // No entry point to anything else: no advanced area, base prompt editor or module-adding control.
-  expect(document.querySelector('.advanced-settings, .base-editor, .add-module')).toBeNull();
-  expect(screen.queryByText(/Advanced|Base prompt|Add module|Add built-in/)).not.toBeInTheDocument();
+  // The one extra entry point is Add module, last in the behavioral modules. No advanced area, base prompt editor or built-in offers.
+  expect(firstCard.closest('.stack-layer')!.lastElementChild).toBe(screen.getByRole('button',{name:'Add module'}));
+  expect(document.querySelector('.advanced-settings, .base-editor')).toBeNull();
+  expect(screen.queryByText(/Advanced|Base prompt|Add built-in|Module name|Remove/)).not.toBeInTheDocument();
   expect([...new Set([...document.querySelectorAll('.stack-panel summary')].map(node=>node.textContent))]).toEqual(['Preview','Instructions']);
   expect(visibleOrder()).toEqual(['Self reference','Competence language','Emotional language']);
  });
@@ -121,15 +122,100 @@ describe('CSR policy: one shared Markdown document',()=>{
   expect(within(area()).getByRole('status')).toHaveTextContent('Empty: the prompt will have no policy section');
   expect(within(preview).getByText('Nothing to preview yet.')).toBeInTheDocument();
  });
- it('shows no card for the experimental expertise module, keeps it in the data and reorders the listed modules past it',()=>{
-  render(<Harness initial={defaults()}/>);
-  expect(screen.queryByRole('article',{name:'CSR expertise'})).not.toBeInTheDocument();
+ it('lists CSR expertise as an ordinary module card and reorders it with the others',()=>{
+  const initial=defaults();
+  render(<Harness initial={initial}/>);
+  // No fourth area: the three headings, and the expertise card inside the behavioral module list at its prompt position.
+  expect(screen.getAllByRole('heading',{level:3}).map(heading=>heading.textContent)).toEqual(['1Scenario','2CSR Policy','3Behavioral Modules']);
+  expect(document.querySelectorAll('.stack-layer')).toHaveLength(3);
+  expect(visibleOrder()).toEqual(['Emotional language','CSR expertise','Small talk']);
+  const card=screen.getByRole('article',{name:'CSR expertise'});const layer=card.closest('.stack-layer') as HTMLElement;
+  expect(card.parentElement).toBe(document.querySelector('.module-list'));
+  expect(layer.lastElementChild).toBe(screen.getByRole('button',{name:'Add module'})); // Add module stays after every card
+  // Exactly the controls of any built-in module: switch, condition, instructions and the two arrows.
+  expect(within(card).getAllByRole('button').map(button=>button.getAttribute('aria-label'))).toEqual(['Move CSR expertise up','Move CSR expertise down']);
+  expect([...card.querySelectorAll('summary')].map(node=>node.textContent)).toEqual(['Instructions']);
+  expect(within(card).getByRole('checkbox',{name:'Enable CSR expertise'})).not.toBeChecked(); // off unless switched on
+  expect(document.querySelector('.stack-panel')).not.toHaveTextContent(/Separate from Competence language|How capably/);
+  // Its arrows move it within the one prompt order, and nothing else about it changes.
+  fireEvent.click(screen.getByRole('button',{name:'Move CSR expertise down'}));
+  expect(visibleOrder()).toEqual(['Emotional language','Small talk','CSR expertise']);
+  expect(Object.fromEntries(state().modules.map(module=>[module.name,module.order]))).toEqual({'Emotional language':0,'Small talk':1,'CSR expertise':2});
+  expect(screen.getByRole('button',{name:'Move CSR expertise down'})).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'Move CSR expertise up'}));fireEvent.click(screen.getByRole('button',{name:'Move CSR expertise up'}));
+  expect(visibleOrder()).toEqual(['CSR expertise','Emotional language','Small talk']);
+  const {order:_order,revision:_revision,...moved}=state().modules.find(module=>module.id==='csr-expertise')!;
+  const {order:_o,revision:_r,...original}=initial.modules[1];
+  expect(moved).toEqual(original);
+  // High or Low is chosen on the card, and choosing it changes no other module.
+  fireEvent.click(screen.getByRole('checkbox',{name:'Enable CSR expertise'}));
+  fireEvent.change(screen.getByRole('combobox',{name:'Condition for CSR expertise'}),{target:{value:'low'}});
+  expect(state().modules.map(module=>[module.name,module.enabled,module.selectedOption,module.order])).toEqual([['CSR expertise',true,'low',0],['Emotional language',false,'high',1],['Small talk',false,'high',2]]);
+  expect(hiddenSettings(state(),initial)).toEqual(hiddenSettings(initial,initial)); // it has a card, so switching it on adds no unseen setting
+ });
+ it('names a missing expertise module like any other missing built-in, and adds it switched off only on request',()=>{
+  const older={...defaults(),modules:defaults().modules.filter(module=>module.id!=='csr-expertise')};const before=JSON.stringify(older);
+  render(<Harness initial={older} defaults={defaults()}/>);
   expect(visibleOrder()).toEqual(['Emotional language','Small talk']);
-  expect(document.querySelector('.stack-panel')).not.toHaveTextContent(/expertise/i); // disabled, so it is not an active unseen setting
-  expect(screen.getByRole('button',{name:'Move Emotional language up'})).toBeDisabled();
-  fireEvent.click(screen.getByRole('button',{name:'Move Small talk up'}));
-  expect(Object.fromEntries(state().modules.map(module=>[module.name,module.order]))).toEqual({'Small talk':0,'CSR expertise':1,'Emotional language':2});
-  expect(state().modules.find(module=>module.id==='csr-expertise')).toMatchObject({enabled:false,selectedOption:'high'});
+  expect(screen.getByRole('status',{name:'Settings not shown on this screen'})).toHaveTextContent('The standard module "CSR expertise" is missing.');
+  expect(JSON.stringify(state())).toBe(before); // opening the draft adds nothing to it
+  const result=standardize(older,defaults());
+  expect(result.modules.map(module=>[module.name,module.enabled,module.order])).toEqual([['Emotional language',false,0],['Small talk',false,2],['CSR expertise',false,3]]);
+  expect(result.modules.slice(0,2)).toEqual(older.modules);
+  expect(hiddenSettings(result,defaults()).join(' ')).not.toMatch(/missing/);
+ });
+});
+describe('custom modules',()=>{
+ const defaults=():Configuration=>({...configuration(),scenario:{...configuration().scenario,policies:'',requiredInformation:'',permittedAssistance:''},modules:[named(0,'Emotional language'),named(1,'CSR expertise',{id:'csr-expertise'}),named(2,'Small talk')]});
+ const custom=()=>state().modules.filter(module=>!defaults().modules.some(item=>item.id===module.id));
+ it('adds a module that is switched off, opens its fields, and lets the researcher name it and define its conditions',()=>{
+  const initial=defaults();
+  render(<Harness initial={initial}/>);
+  expect(screen.queryByLabelText('Module name')).not.toBeInTheDocument(); // built-in cards never show the added fields
+  fireEvent.click(screen.getByRole('button',{name:'Add module'}));
+  expect(state().modules.slice(0,3)).toEqual(initial.modules); // nothing else in the draft changes
+  expect(custom()).toHaveLength(1);
+  expect(custom()[0]).toMatchObject({name:'Custom module',kind:'prompt',enabled:false,order:3,selectedOption:'high'});
+  expect(visibleOrder()).toEqual(['Emotional language','CSR expertise','Small talk','Custom module']);
+  expect(screen.getAllByRole('article')[3].closest('.stack-layer')!.lastElementChild).toBe(screen.getByRole('button',{name:'Add module'})); // the button stays below the new card
+  const card=()=>screen.getAllByRole('article')[3];
+  expect(within(card()).getByLabelText('Module name')).toBeVisible(); // a module that was just added opens for editing
+  expect(screen.getAllByLabelText('Module name')).toHaveLength(1);
+  fireEvent.change(within(card()).getByLabelText('Module name'),{target:{value:'Politeness'}});
+  fireEvent.change(within(card()).getByLabelText('Behavioral definition',{exact:false}),{target:{value:'How formally the CSR addresses the customer.'}});
+  fireEvent.change(within(within(card()).getByRole('group',{name:'High'})).getByLabelText('Condition name'),{target:{value:'Formal'}});
+  fireEvent.change(within(within(card()).getByRole('group',{name:'Formal'})).getByLabelText('Prompt'),{target:{value:'Address the customer formally.'}});
+  fireEvent.click(within(card()).getByRole('button',{name:'Add condition'}));
+  fireEvent.change(within(within(card()).getByRole('group',{name:'New condition'})).getByLabelText('Prompt'),{target:{value:'Address the customer casually.'}});
+  fireEvent.click(within(card()).getByRole('button',{name:'Remove Low condition'}));
+  fireEvent.change(within(card()).getByLabelText('Scope'),{target:{value:'Forms of address only.'}});
+  fireEvent.click(within(card()).getByRole('checkbox',{name:'Enable Politeness'}));
+  fireEvent.change(within(card()).getByRole('combobox',{name:'Condition for Politeness'}),{target:{value:custom()[0].options[1].key}});
+  expect(custom()[0]).toMatchObject({name:'Politeness',definition:'How formally the CSR addresses the customer.',scope:'Forms of address only.',enabled:true,order:3});
+  expect(custom()[0].options.map(option=>[option.label,option.promptText])).toEqual([['Formal','Address the customer formally.'],['New condition','Address the customer casually.']]);
+  expect(custom()[0].selectedOption).toBe(custom()[0].options[1].key);
+  expect(new Set(custom()[0].options.map(option=>option.key)).size).toBe(2);
+  // Every text of a custom module is on its card, so an enabled one is not an unseen setting.
+  expect(hiddenSettings(state(),defaults())).toEqual([]);
+  expect(screen.queryByRole('status',{name:'Settings not shown on this screen'})).not.toBeInTheDocument();
+  expect(state().modules.slice(0,3)).toEqual(initial.modules);
+  // Further modules get names that tell them apart and take the next prompt positions.
+  fireEvent.click(screen.getByRole('button',{name:'Add module'}));fireEvent.click(screen.getByRole('button',{name:'Add module'}));
+  expect(custom().map(module=>[module.name,module.order,module.enabled])).toEqual([['Politeness',3,true],['Custom module',4,false],['Custom module 2',5,false]]);
+  expect(new Set(state().modules.map(module=>module.id)).size).toBe(6);
+ });
+ it('keeps the last condition, and removes a custom module only after a second confirmation',()=>{
+  render(<Harness initial={{...defaults(),modules:[...defaults().modules,named(3,'House style',{enabled:true,options:[{key:'only',label:'Only',promptText:'Use house style.'}],selectedOption:'only'})]}} defaults={defaults()}/>);
+  const card=screen.getByRole('article',{name:'House style'});
+  expect([...card.querySelectorAll('summary')].map(node=>node.textContent)).toEqual(['Edit module','Scope and constraints']); // an existing custom module stays editable
+  expect(within(card).getByRole('button',{name:'Remove Only condition'})).toBeDisabled();
+  fireEvent.click(within(card).getByRole('button',{name:'Remove module'}));
+  expect(state().modules).toHaveLength(4);
+  fireEvent.click(within(card).getByRole('button',{name:'Keep'}));
+  fireEvent.click(within(card).getByRole('button',{name:'Remove module'}));
+  fireEvent.click(within(card).getByRole('button',{name:'Remove'}));
+  expect(state().modules).toEqual(defaults().modules);
+  expect(screen.queryByRole('button',{name:/Remove/})).not.toBeInTheDocument(); // built-in modules cannot be removed
  });
 });
 describe('scenario: name, customer task and case record',()=>{
@@ -172,8 +258,8 @@ describe('settings that have no control on the screen',()=>{
  const notice=()=>screen.queryByRole('status',{name:'Settings not shown on this screen'});
  it('finds nothing in a draft made from the defaults, including when listed modules are switched on',()=>{
   expect(hiddenSettings(standard(),standard())).toEqual([]);
-  const active={...standard(),modules:standard().modules.map(module=>module.id==='csr-expertise'?module:{...module,enabled:true,selectedOption:'low',options:module.options.map(option=>option.promptText?{...option,promptText:'Edited instruction.'}:option)})};
-  expect(hiddenSettings(active,standard())).toEqual([]); // switches, conditions and instruction text are all on the screen
+  const active={...standard(),modules:[...standard().modules.map(module=>({...module,enabled:true,selectedOption:'low',options:module.options.map(option=>option.promptText?{...option,promptText:'Edited instruction.'}:option)})),named(4,'House style',{enabled:true})]};
+  expect(hiddenSettings(active,standard())).toEqual([]); // switches, conditions, instruction text, the expertise module and custom modules are all on the screen
   render(<Harness initial={standard()}/>);
   expect(notice()).not.toBeInTheDocument();
  });
@@ -184,14 +270,15 @@ describe('settings that have no control on the screen',()=>{
    'The earlier scenario field "Information the customer may need to supply" holds text.',
    'The earlier scenario field "Available actions and alternatives" holds text.',
    '"Emotional language" has a name, definition or set of conditions that differs from the standard module.',
-   'The experimental module "CSR expertise" is enabled (Low).',
-   'The custom module "House style" is enabled (High).',
    'The standard module "Small talk" is missing.']);
+  // The expertise module is a built-in too: one whose definition was edited elsewhere is named, because its card cannot show that.
+  expect(hiddenSettings({...standard(),modules:standard().modules.map(module=>module.id==='csr-expertise'?{...module,enabled:true,definition:'An edited definition.'}:module)},standard())).toEqual(['"CSR expertise" has a name, definition or set of conditions that differs from the standard module.']);
   const onStandardize=vi.fn();
   render(<Harness initial={draft} defaults={standard()} onStandardize={onStandardize}/>);
-  expect(within(notice()!).getAllByRole('listitem')).toHaveLength(7);
-  expect(notice()).toHaveTextContent('The experimental module "CSR expertise" is enabled (Low).');
-  expect(visibleOrder()).toEqual(['Emotional language','Response speed']); // neither the expertise module nor the custom module gets a card
+  expect(within(notice()!).getAllByRole('listitem')).toHaveLength(5);
+  expect(notice()).not.toHaveTextContent(/expertise|House style/); // both have a card, so neither is listed as unseen
+  expect(visibleOrder()).toEqual(['Emotional language','CSR expertise','House style','Response speed']); // one list, in the draft's own prompt order
+  expect(screen.getByRole('checkbox',{name:'Enable CSR expertise'})).toBeChecked();expect(screen.getByRole('combobox',{name:'Condition for CSR expertise'})).toHaveValue('low');
   expect(JSON.stringify(state())).toBe(before); // showing the draft converts nothing
   fireEvent.click(within(notice()!).getByRole('button',{name:'Use standard settings'}));
   expect(onStandardize).toHaveBeenCalledTimes(1);
@@ -216,9 +303,9 @@ describe('settings that have no control on the screen',()=>{
   // The edited built-in module gets its standard definition back but keeps its switch, condition, position and instruction wording.
   expect(byName['Emotional language']).toMatchObject({enabled:true,selectedOption:'low',order:0,definition:standard().modules[0].definition});
   expect(byName['Emotional language'].options.map(option=>option.promptText)).toEqual(['My High wording.','My Low wording.']);
-  // Modules without a card are switched off and kept.
-  expect(byName['CSR expertise']).toMatchObject({enabled:false,selectedOption:'low',order:1});
-  expect(byName['House style']).toMatchObject({enabled:false,order:2});
+  // The expertise condition and the custom module have cards of their own: they are left exactly as they were.
+  expect(byName['CSR expertise']).toEqual(draft.modules[1]);
+  expect(byName['House style']).toEqual(draft.modules[2]);
   expect(byName['Response speed']).toEqual(draft.modules[3]); // already standard: untouched
   expect(byName['Small talk']).toMatchObject({enabled:false,order:4}); // the missing standard module is added, switched off
   expect(result.modules).toHaveLength(5);

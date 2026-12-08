@@ -1,17 +1,19 @@
-import { coreModules, hiddenSettings, reorderModules } from './configuration';
+import { useState } from 'react';
+import { addedModule, hiddenSettings, isCustomModule, reorderModules } from './configuration';
 import type { Configuration, Defaults, Module, Scenario } from './types';
 import { Field, TextField } from './fields';
 import { ModuleEditor } from './ModuleEditor';
 import { PolicyEditor } from './PolicyEditor';
 interface Props {draft:Configuration;defaults:Defaults;onChange:(patch:Partial<Configuration>)=>void;onStandardize?:()=>void;busy?:boolean}
 /** The draft configuration as three areas: the scenario (what happened), the shared CSR policy (what rules the agent must follow)
- *  and the behavioral modules (how the agent communicates). Everything else a configuration can carry has no control here; if a
- *  draft carries such a setting anyway, it is named at the top so it cannot act as an unseen experimental variable. */
+ *  and the behavioral modules (how the agent communicates): every module of the draft, built-in or researcher-made, in one list in
+ *  prompt order, ending with Add module. Everything else a configuration can carry has no control here; if a draft carries such a
+ *  setting anyway, it is named at the top so it cannot act as an unseen experimental variable. */
 export function StackPanel({draft,defaults,onChange,onStandardize,busy=false}:Props) {
- const core=coreModules(defaults.configuration);
- const isCore=(module:Module)=>core.some(item=>item.id===module.id);
- const behavioral=[...draft.modules].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)).filter(isCore);
+ const [added,setAdded]=useState<string|null>(null);
+ const behavioral=[...draft.modules].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
  const update=(module:Module)=>onChange({modules:draft.modules.map(current=>current.id===module.id?module:current)});
+ const addModule=()=>{const module=addedModule(draft.modules);setAdded(module.id);onChange({modules:[...draft.modules,module]});};
  const scenario=draft.scenario;
  const setScenario=(patch:Partial<Scenario>)=>onChange({scenario:{...scenario,...patch}});
  const hidden=hiddenSettings(draft,defaults.configuration);
@@ -32,7 +34,9 @@ export function StackPanel({draft,defaults,onChange,onStandardize,busy=false}:Pr
    <PolicyEditor value={draft.policyText??''} defaultValue={defaults.configuration.policyText??null} onChange={policyText=>onChange({policyText})}/>
    <section className="stack-layer" aria-labelledby="modules-heading">
     <div className="layer-heading"><h3 id="modules-heading"><span className="layer-number" aria-hidden="true">3</span>Behavioral Modules</h3><span>How does the agent communicate?</span></div>
-    <div className="module-list">{behavioral.map((module,index)=><ModuleEditor key={module.id} module={module} index={index} count={behavioral.length} onChange={update} onMove={direction=>onChange({modules:reorderModules(draft.modules,module.id,direction,isCore)})}/>)}</div>
+    <div className="module-list">{behavioral.map((module,index)=><ModuleEditor key={module.id} module={module} index={index} count={behavioral.length} onChange={update} onMove={direction=>onChange({modules:reorderModules(draft.modules,module.id,direction)})}
+     {...(isCustomModule(module,defaults.configuration)?{custom:true,defaultOpen:module.id===added,onRemove:()=>onChange({modules:draft.modules.filter(current=>current.id!==module.id)})}:{})}/>)}</div>
+    <button type="button" className="add-module" onClick={addModule}><span aria-hidden="true">+</span> Add module</button>
    </section>
   </div>
   <div className="draft-footnote">Used for the next conversation</div>

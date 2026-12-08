@@ -55,14 +55,14 @@ try {
  const firstChild = stackScroll.locator(':scope > *').first();
  await expect(firstChild).toHaveClass(/scenario-overview/);
  await expect(stackScroll.locator(':scope > *').nth(1)).toHaveClass(/policy-editor/);
- const names = async () => page.locator('.module-card').evaluateAll(cards => cards.map(c => c.getAttribute('aria-label')));
- expect(await names()).toEqual(['Self-reference', 'Competence language', 'Emotional language', 'Small talk', 'Response speed']);
+ const names = async () => page.locator('.module-list .module-card').evaluateAll(cards => cards.map(c => c.getAttribute('aria-label')));
+ expect(await names()).toEqual(['Self-reference', 'Competence language', 'Emotional language', 'Small talk', 'Response speed', 'CSR expertise / experience']);
  await expect(page.getByRole('button', { name: 'Move Self-reference up' })).toBeDisabled();
- await expect(page.getByRole('button', { name: 'Move Response speed down' })).toBeDisabled(); // last of the five; the expertise module has no card
+ await expect(page.getByRole('button', { name: 'Move CSR expertise / experience down' })).toBeDisabled(); // sixth and last of the built-in modules
  await page.getByRole('checkbox', { name: 'Enable Competence language' }).check();
  await page.getByRole('checkbox', { name: 'Enable Emotional language' }).check();
  await page.getByRole('button', { name: 'Move Emotional language up' }).click();
- expect(await names()).toEqual(['Self-reference', 'Emotional language', 'Competence language', 'Small talk', 'Response speed']);
+ expect(await names()).toEqual(['Self-reference', 'Emotional language', 'Competence language', 'Small talk', 'Response speed', 'CSR expertise / experience']);
  const headings = async () => page.locator('[data-testid=compiled-prompt] h3').evaluateAll(hs => hs.map(h => h.textContent.replace(/^\d+/, '')));
  await page.getByRole('button', { name: 'View Prompt', exact: true }).click();
  await expect.poll(headings).toEqual(['Role and Instruction Priority', 'Scenario and Task Context: Flight cancellation', 'CSR Policy', 'Behavioral Instructions', 'Behavioral Module: Emotional language', 'Behavioral Module: Competence language']);
@@ -72,7 +72,7 @@ try {
  await page.getByRole('button', { name: 'Close Prompt inspector' }).click();
  await page.reload();
  await expect(page.getByRole('heading', { name: 'CSAT Prompt Stack Playground' })).toBeVisible();
- expect(await names()).toEqual(['Self-reference', 'Emotional language', 'Competence language', 'Small talk', 'Response speed']);
+ expect(await names()).toEqual(['Self-reference', 'Emotional language', 'Competence language', 'Small talk', 'Response speed', 'CSR expertise / experience']);
  await expect(page.getByRole('combobox', { name: 'Condition for Emotional language' })).toHaveValue('high');
  await expect(page.getByRole('checkbox', { name: 'Enable Emotional language' })).toBeChecked();
  checks++; log('reordering: scenario and policy first, arrows, backend prompt order, persistence after reload');

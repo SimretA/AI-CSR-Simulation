@@ -48,7 +48,8 @@ participant sessions on that server.
 
 1. The left panel shows, top to bottom: **1 Scenario** (Flight cancellation: its name, the customer task and the
    case record), **2 CSR Policy** (one document, shared by every condition) and **3 Behavioral Modules** in prompt
-   order. Nothing else is configurable on the screen (local build). If the panel starts with "This draft has
+   order: the five style modules, then **CSR expertise / experience**, then **+ Add module** for a custom module.
+   Every module is off until you switch it on (local build). If the panel starts with "This draft has
    settings that this screen does not show", the draft came from an older configuration: read the list, and
    choose **Use standard settings** unless the test plan calls for that older configuration.
 2. Enable **one** module and choose its condition. Leave every other module disabled unless the test plan says

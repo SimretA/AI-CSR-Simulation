@@ -7,18 +7,21 @@ export function createModule(order:number,kind:'prompt'|'runtime'='prompt'):Modu
  evidence:{sources:[],originalDefinition:'Not established.',originalMeasurement:'Not established.',adaptation:'Researcher-authored prototype instructions.',limitations:'Provisional manipulation; generated behavior is not validated.',examplesAuthorCreated:true,localVerification:'not-applicable',behavioralValidation:'not-validated'} };
 }
 export function reviseConfiguration(value:Configuration,patch:Partial<Configuration>):Configuration {return {...value,...patch,revision:value.revision+1};}
-/** Swaps a module with its neighbor in prompt order. `among` limits which neighbors count, so a list that shows only some modules moves a card past the hidden ones. */
-export function reorderModules(modules:Module[],id:string,direction:-1|1,among:(module:Module)=>boolean=()=>true):Module[] {
- const ordered=[...modules].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)); const index=ordered.findIndex(m=>m.id===id); let target=index+direction;
- while(index>=0&&target>=0&&target<ordered.length&&!among(ordered[target]))target+=direction;
+/** Swaps a module with its neighbor in prompt order. Every module has a card, so the neighbor on the screen is the neighbor in the prompt. */
+export function reorderModules(modules:Module[],id:string,direction:-1|1):Module[] {
+ const ordered=[...modules].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)); const index=ordered.findIndex(m=>m.id===id); const target=index+direction;
  if(index<0||target<0||target>=ordered.length)return modules;
  [ordered[index],ordered[target]]=[ordered[target],ordered[index]];
  return ordered.map((module,order)=>({...module,order,revision:module.revision+1}));
 }
-/** Built-in modules that sit under Advanced / experimental settings instead of the behavioral module list. */
-export const isExperimentalModule=(module:Module):boolean=>module.id==='csr-expertise';
-/** The behavioral modules the configuration screen shows: the built-in research dimensions of the defaults. */
-export const coreModules=(defaults:Configuration):Module[]=>defaults.modules.filter(module=>!isExperimentalModule(module));
+/** A researcher-made module: any module that is not one of the built-in modules of the defaults. */
+export const isCustomModule=(module:Module,defaults:Configuration):boolean=>!defaults.modules.some(item=>item.id===module.id);
+/** A new custom module for the end of the prompt order, named so that it can be told apart from the ones already there. */
+export function addedModule(modules:Module[]):Module {
+ const names=new Set(modules.map(module=>module.name));let name='Custom module';
+ for(let number=2;names.has(name);number++)name='Custom module '+number;
+ return {...createModule(Math.max(-1,...modules.map(module=>module.order))+1),name};
+}
 /** Scenario fields from before the case record. The screen does not show them; text left in one is still compiled after the case record. */
 export const EARLIER_SCENARIO_FIELDS:{key:'policies'|'requiredInformation'|'permittedAssistance';label:string}[]=[
  {key:'policies',label:'Scenario-specific rules'},
@@ -30,36 +33,34 @@ const fixedPart=(module:Module):string=>JSON.stringify([module.name,module.defin
 /** Settings that affect the CSR prompt (or the module list) but have no control on the configuration screen. A draft made from the
  *  current defaults has none. Older drafts and saved configurations may: this list is what keeps them from acting as unseen variables. */
 export function hiddenSettings(value:Configuration,defaults:Configuration):string[] {
- const core=coreModules(defaults);const found:string[]=[];
+ const found:string[]=[];
  if(value.basePrompt!==defaults.basePrompt)found.push('The base prompt differs from the standard one.');
  for(const field of EARLIER_SCENARIO_FIELDS)if(value.scenario[field.key].trim())found.push('The earlier scenario field "'+field.label+'" holds text.');
  for(const module of [...value.modules].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id))) {
   if(!module.enabled)continue;
-  const builtin=core.find(item=>item.id===module.id);
-  const condition=module.options.find(option=>option.key===module.selectedOption)?.label??module.selectedOption;
-  if(!builtin)found.push((isExperimentalModule(module)?'The experimental module "':'The custom module "')+module.name+'" is enabled ('+condition+').');
-  else if(fixedPart(module)!==fixedPart(builtin))found.push('"'+builtin.name+'" has a name, definition or set of conditions that differs from the standard module.');
+  // A custom module has no fixed part: its card edits every text it sends. A built-in module does.
+  const builtin=defaults.modules.find(item=>item.id===module.id);
+  if(builtin&&fixedPart(module)!==fixedPart(builtin))found.push('"'+builtin.name+'" has a name, definition or set of conditions that differs from the standard module.');
  }
- for(const builtin of core)if(!value.modules.some(module=>module.id===builtin.id))found.push('The standard module "'+builtin.name+'" is missing.');
+ for(const builtin of defaults.modules)if(!value.modules.some(module=>module.id===builtin.id))found.push('The standard module "'+builtin.name+'" is missing.');
  return found;
 }
 /** The same configuration with every hidden setting brought back to the standard, so that what the screen shows is all there is.
- *  Nothing is deleted: earlier scenario text moves into the case record under headings, modules without a control are switched off
- *  but kept, and edited condition instructions are kept. Callers keep a copy of the original first. */
+ *  Nothing is deleted: earlier scenario text moves into the case record under headings, edited condition instructions are kept,
+ *  and custom modules are left as they are (their cards show everything they send). Callers keep a copy of the original first. */
 export function standardize(value:Configuration,defaults:Configuration):Configuration {
- const core=coreModules(defaults);const scenario=value.scenario;
+ const scenario=value.scenario;
  const earlier=EARLIER_SCENARIO_FIELDS.filter(field=>scenario[field.key].trim());
  const facts=earlier.length?[scenario.facts.trimEnd(),...earlier.map(field=>'## '+field.label+'\n\n'+scenario[field.key].trim())].filter(Boolean).join('\n\n'):scenario.facts;
  const modules=value.modules.map(module=>{
-  const builtin=core.find(item=>item.id===module.id);
-  if(!builtin)return module.enabled?{...module,enabled:false,revision:module.revision+1}:module;
-  if(fixedPart(module)===fixedPart(builtin))return module;
+  const builtin=defaults.modules.find(item=>item.id===module.id);
+  if(!builtin||fixedPart(module)===fixedPart(builtin))return module;
   const options=clone(builtin.options).map(option=>{const mine=module.kind===builtin.kind?module.options.find(item=>item.key===option.key):undefined;
    return mine?{...option,...(builtin.kind==='prompt'&&mine.promptText?.trim()?{promptText:mine.promptText}:{}),...(builtin.kind==='runtime'&&mine.runtime?{runtime:mine.runtime}:{})}:option;});
   return {...clone(builtin),options,enabled:module.enabled,order:module.order,revision:module.revision+1,selectedOption:options.some(option=>option.key===module.selectedOption)?module.selectedOption:builtin.selectedOption};
  });
  let order=Math.max(-1,...modules.map(module=>module.order));
- for(const builtin of core)if(!modules.some(module=>module.id===builtin.id))modules.push({...clone(builtin),enabled:false,order:++order});
+ for(const builtin of defaults.modules)if(!modules.some(module=>module.id===builtin.id))modules.push({...clone(builtin),enabled:false,order:++order});
  return {...value,basePrompt:defaults.basePrompt,scenario:{...scenario,facts,policies:'',requiredInformation:'',permittedAssistance:''},modules,revision:value.revision+1};
 }
 /** True when the configuration already carries the single CSR policy document. */
