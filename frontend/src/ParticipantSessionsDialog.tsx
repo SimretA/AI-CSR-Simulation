@@ -3,6 +3,7 @@ import { api, ApiError, errorText } from './api';
 import { Dialog } from './Dialog';
 import { Notice, TextField } from './fields';
 import { downloadJson } from './storage';
+import { activeConditions, conditionLabel } from './configuration';
 import type { Configuration, ParticipantSessionSummary } from './types';
 
 interface Props { draft:Configuration; onClose:()=>void }
@@ -21,7 +22,7 @@ export function ParticipantSessionsDialog({draft,onClose}:Props) {
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState<{kind:'info'|'error';text:string}|null>(null);
  const refresh=useCallback(async()=>{try{setSessions(await api.participantSessions());}catch(error){setNotice({kind:'error',text:errorText(error)});}},[]);
  useEffect(()=>{void refresh();},[refresh]);
- const enabled=[...draft.modules].filter(m=>m.enabled).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id)).map(m=>m.name+': '+(m.options.find(o=>o.key===m.selectedOption)?.label??m.selectedOption));
+ const enabled=activeConditions(draft).map(conditionLabel);
  const absolute=(url:string)=>new URL(url,window.location.origin).toString();
  const create=async()=>{
   if(busy)return;

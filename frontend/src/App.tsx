@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { api, ApiError, errorText } from './api';
 import { ChatController, createConversation } from './chat';
-import { clone, createModule, newId, reviseConfiguration } from './configuration';
+import { clone, hasUnifiedPolicy, hiddenSettings, newId, reviseConfiguration, standardize, unifyPolicy } from './configuration';
 import { downloadJson, mergeImport, persist, readSaved, readSetAside, setAsideDraft } from './storage';
 import { Notice } from './fields';
 import { downloadText } from './observations';
@@ -75,12 +75,18 @@ export default function App({mode='researcher',participantToken=null}:{mode?:Vie
       const valid=await api.validate({schemaVersion:1,configurations:saved.state.configurations,conversations:saved.state.conversations},abort.signal);
       if(abort.signal.aborted)return;
       setConfigurations(valid.configurations);controller.replace(valid.conversations,saved.state.activeId);
-      setDraft(saved.state.draft);
+      const stored=saved.state.draft;
+      if(!hasUnifiedPolicy(stored)) {
+       // A draft from before the single policy document: carry its rules over and keep the original downloadable. Saved configurations and conversations are not rewritten.
+       const failure=setAsideDraft(stored,'Converted to the single CSR policy document; this is the draft as it was before.');setSetAside(readSetAside().length);
+       setNotice('This draft used the earlier policy format. The rules it was using are now one CSR Policy document; none were replaced by defaults. '+(failure??'The draft as it was is kept under Menu > Download set-aside drafts.')+' To adopt the new default policy, use Reset to default policy.');
+      }
+      setDraft(unifyPolicy(stored));
      } catch(error) {
       if(abort.signal.aborted)return;
-      ready=false;setStorageWarning('Saved records did not pass backend validation. Existing browser data is preserved; new work remains in memory. Export before closing. '+errorText(error));setDraft(clone(initial.configuration));
+      ready=false;setStorageWarning('Saved records did not pass backend validation. Existing browser data is preserved; new work remains in memory. Export before closing. '+errorText(error));setDraft(unifyPolicy(clone(initial.configuration)));
      }
-    } else {setDraft(clone(initial.configuration));}
+    } else {setDraft(unifyPolicy(clone(initial.configuration)));}
     setSaveReady(ready);
    } catch(error) {if(!abort.signal.aborted)setBootError(errorText(error));}
   })();
@@ -119,7 +125,8 @@ export default function App({mode='researcher',participantToken=null}:{mode?:Vie
   finally{if(!abort.signal.aborted&&mounted.current)setSaveBusy(false);}
  };
 
- const loadUpdatedDefaults=async()=>{
+ /** Replaces the draft only after the current one is safely kept: as a saved configuration, or set aside when the backend rejects it. */
+ const replaceDraft=async(next:(current:Configuration,defaults:Defaults)=>Configuration,done:string)=>{
   if(!draft||!defaults||saveBusy)return;
   const abort=new AbortController();saving.current=abort;setSaveBusy(true);
   const previous={...clone(draft),id:newId()};
@@ -133,19 +140,22 @@ export default function App({mode='researcher',participantToken=null}:{mode?:Vie
     unsupported=error.message;
    }
    if(abort.signal.aborted||!mounted.current)return;
-   if(latestDraft.current.draft!==draft||latestDraft.current.configurations!==configurations)throw new Error('The draft or saved configurations changed. Try loading updated defaults again to preserve the latest edits.');
-   const nextDraft={...clone(defaults.configuration),id:newId()};
+   if(latestDraft.current.draft!==draft||latestDraft.current.configurations!==configurations)throw new Error('The draft or saved configurations changed. Try again to preserve the latest edits.');
+   const nextDraft={...next(clone(draft),defaults),id:newId()};
    const nextConfigurations=[...configurations,...kept];
    // Preserve edits durably before replacing the draft. Never rewrite snapshots.
-   if(!saveReady)throw new Error('Saved data needs attention. Export all data before loading updated defaults.');
+   if(!saveReady)throw new Error('Saved data needs attention. Export all data before replacing the draft.');
    if(unsupported!==null){const failure=setAsideDraft(draft,unsupported);if(failure)throw new Error(failure);}
    const warning=persist({schemaVersion:1,draft:nextDraft,configurations:nextConfigurations,conversations:controller.getSnapshot().conversations,activeId:controller.getSnapshot().activeId});
    if(warning)throw new Error(warning);
    setConfigurations(nextConfigurations);setDraft(nextDraft);setSetAside(readSetAside().length);
-   setNotice(unsupported!==null?'Updated defaults loaded. Your previous draft is not valid in this version of the app, so it was set aside in this browser instead of being saved as a configuration; nothing was deleted. Download it with Menu > Download set-aside drafts. Existing conversations are unchanged.':'Updated defaults loaded. Your previous draft is in Saved configurations; existing conversations are unchanged.');
+   setNotice(done+(unsupported!==null?' Your previous draft is not valid in this version of the app, so it was set aside in this browser instead of being saved as a configuration; nothing was deleted. Download it with Menu > Download set-aside drafts. Existing conversations are unchanged.':' Your previous draft is in Saved configurations; existing conversations are unchanged.'));
   } catch(error){if(!abort.signal.aborted&&mounted.current)setNotice(errorText(error));}
   finally{if(!abort.signal.aborted&&mounted.current)setSaveBusy(false);}
  };
+ const loadUpdatedDefaults=()=>replaceDraft((_current,latest)=>unifyPolicy(clone(latest.configuration)),'Updated defaults loaded.');
+ // The explicit way back from settings the screen no longer shows: only those settings change, and the draft as it was is kept first.
+ const applyStandardSettings=()=>replaceDraft((current,latest)=>standardize(current,latest.configuration),'Standard settings applied: the configuration is now exactly what this screen shows.');
 
  const exportBundle=(all:boolean):ExportBundle=>({schemaVersion:1,configurations:draft?[clone(draft),...configurations.filter(c=>c.id!==draft.id)]:configurations,conversations:all?chat.conversations:[]});
  const exportData=(all:boolean)=>{try{downloadJson(exportBundle(all),all?'csat-all-data.json':'csat-configurations.json');setNotice('Export prepared. Browser-local data is not shared across devices.');}catch{setNotice('Export could not start. Check browser download permissions.');}};
@@ -170,7 +180,7 @@ export default function App({mode='researcher',participantToken=null}:{mode?:Vie
   <header className="app-header"><a className="brand" href="#main"><span className="brand-mark" aria-hidden="true">S</span><h1>CSAT Prompt Stack Playground</h1></a>
    <div className="header-tools"><button className={'connection '+(health?.configured?'configured':'')} aria-label="Check configuration status" onClick={refreshHealth}><span className="status-dot" aria-hidden="true"/>{health?.configured?'Configured (untested)':health?'Model not configured':'Check configuration'}</button>
     <button className="button secondary" onClick={()=>setShowPrompt(true)} disabled={!draft}>View Prompt</button>
-    {draft&&<WorkspaceMenu onLoadDefaults={()=>void loadUpdatedDefaults()} draft={draft} configurations={configurations} saveBusy={saveBusy} importBusy={importBusy} chatOnly={chatOnly} onChange={changeDraft} onSave={()=>void saveConfiguration()} onLoad={value=>{setDraft({...clone(value),id:newId()});setNotice('Saved configuration loaded into the draft.');}} onExport={exportData} onImport={()=>inputFile.current?.click()} onChatOnly={()=>setChatOnly(value=>!value)} onRefresh={()=>void refreshHealth()} authRequired={session?.authRequired===true} onSignOut={()=>void signOut()} onParticipantSessions={()=>setShowSessions(true)} onObserve={()=>setShowObservation(true)} setAsideCount={setAside} onDownloadSetAside={()=>{try{downloadText(JSON.stringify(readSetAside(),null,2),'csat-set-aside-drafts.json','application/json');setNotice('Set-aside drafts downloaded. They stay in this browser until site data is cleared.');}catch{setNotice('Export could not start. Check browser download permissions.');}}} onAddRuntime={()=>changeDraft({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1,'runtime')]})}/>}
+    {draft&&<WorkspaceMenu onLoadDefaults={()=>void loadUpdatedDefaults()} draft={draft} configurations={configurations} saveBusy={saveBusy} importBusy={importBusy} chatOnly={chatOnly} onChange={changeDraft} onSave={()=>void saveConfiguration()} onLoad={value=>{setDraft({...unifyPolicy(clone(value)),id:newId()});setNotice(hasUnifiedPolicy(value)?'Saved configuration loaded into the draft.':'Saved configuration loaded into the draft. It used the earlier policy format, so its rules were combined into the single CSR Policy document; the saved copy is unchanged.');}} onExport={exportData} onImport={()=>inputFile.current?.click()} onChatOnly={()=>setChatOnly(value=>!value)} onRefresh={()=>void refreshHealth()} authRequired={session?.authRequired===true} onSignOut={()=>void signOut()} onParticipantSessions={()=>setShowSessions(true)} onObserve={()=>setShowObservation(true)} setAsideCount={setAside} onDownloadSetAside={()=>{try{downloadText(JSON.stringify(readSetAside(),null,2),'csat-set-aside-drafts.json','application/json');setNotice('Set-aside drafts downloaded. They stay in this browser until site data is cleared.');}catch{setNotice('Export could not start. Check browser download permissions.');}}}/>}
    </div></header>
   {storageWarning&&<div className="global-notice"><Notice kind="warning">{storageWarning} <button className="text-button" onClick={()=>exportData(true)}>Export all data</button></Notice></div>}
   {notice&&<div className="global-notice"><Notice>{notice}<button className="dismiss" aria-label="Dismiss notification" onClick={()=>setNotice(null)}>×</button></Notice></div>}
@@ -178,9 +188,9 @@ export default function App({mode='researcher',participantToken=null}:{mode?:Vie
   {bootError?<main className="loading-screen" id="main"><h2>Start the local API to open the workspace</h2><p>{bootError}</p><p>The frontend expects the backend at the configured API proxy target.</p><button className="button primary" onClick={()=>setEpoch(value=>value+1)}>Retry connection</button></main>:!draft||!defaults?<main className="loading-screen" id="main"><div className="loading-line"/><p>Opening the research workspace…</p></main>:<>
    <nav className="mobile-tabs" aria-label="Workspace panels">{(['stack','chat'] as const).map(key=><button key={key} aria-current={panel===key?'page':undefined} onClick={()=>setPanel(key)}>{key==='stack'?'Draft modules':'Conversation'}</button>)}</nav>
    <main id="main" className="workspace" data-panel={panel} ref={workspace} style={{'--stack-width':stackWidth+'px'} as CSSProperties}>
-    <StackPanel draft={draft} defaults={defaults} onChange={changeDraft}/>
+    <StackPanel draft={draft} defaults={defaults} onChange={changeDraft} onStandardize={()=>void applyStandardSettings()} busy={saveBusy}/>
     {!chatOnly&&<SplitDivider width={stackWidth} onChange={setStackWidth} container={workspace}/>}
-    <ChatPanel scenario={draft.scenario} draftChanged={Boolean(active&&JSON.stringify(active.configuration)!==JSON.stringify(draft))} active={active} conversations={chat.conversations} waiting={chat.waiting} health={health} newBusy={newBusy} onNew={()=>void startConversation()} onSwitch={id=>{creation.current?.abort();setNewBusy(false);controller.switchTo(id);}} onSend={text=>{void controller.send(text).catch(error=>setNotice(errorText(error)));}} onRetry={()=>{void controller.retry().catch(error=>setNotice(errorText(error)));}} onCancel={controller.cancel} onRefresh={()=>void refreshHealth()} onObserve={()=>setShowObservation(true)}/>
+    <ChatPanel scenario={draft.scenario} hiddenInSnapshot={active?hiddenSettings(active.configuration,defaults.configuration):[]} draftChanged={Boolean(active&&JSON.stringify(active.configuration)!==JSON.stringify(draft))} active={active} conversations={chat.conversations} waiting={chat.waiting} health={health} newBusy={newBusy} onNew={()=>void startConversation()} onSwitch={id=>{creation.current?.abort();setNewBusy(false);controller.switchTo(id);}} onSend={text=>{void controller.send(text).catch(error=>setNotice(errorText(error)));}} onRetry={()=>{void controller.retry().catch(error=>setNotice(errorText(error)));}} onCancel={controller.cancel} onRefresh={()=>void refreshHealth()} onObserve={()=>setShowObservation(true)}/>
 
    </main>
   </>}

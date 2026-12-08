@@ -1,65 +1,68 @@
-import { clone, createModule, reorderModules } from './configuration';
-import type { Configuration, CsrPolicy, Defaults, Module, Scenario } from './types';
+import { useState } from 'react';
+import { addedModule, failurePatch, failureSettings, hiddenSettings, isCustomModule, recoveryApplies, reorderModules } from './configuration';
+import type { Configuration, Defaults, Module, Scenario } from './types';
 import { Field, TextField } from './fields';
 import { ModuleEditor } from './ModuleEditor';
-interface Props {draft:Configuration;defaults:Defaults;onChange:(patch:Partial<Configuration>)=>void}
-const scenarioFields:{key:Exclude<keyof Scenario,'id'|'name'|'promptVersion'|'privateCustomerBackground'|'csrPolicy'>;label:string;hint?:string}[]=[
- {key:'customerBrief',label:'Customer-facing task brief'},
- {key:'facts',label:'Facts available to the CSR'},
- {key:'policies',label:'Simulated service rules'},
- {key:'requiredInformation',label:'Information the customer may need to supply'},
- {key:'permittedAssistance',label:'Permitted assistance'},
- {key:'researcherChecklist',label:'Researcher-only resolution criteria',hint:'Researcher reference only. Excluded from the model prompt; these fictional fixtures are not a benchmark.'}
-];
-export function StackPanel({draft,defaults,onChange}:Props) {
- const ordered=[...draft.modules].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
+import { PolicyEditor } from './PolicyEditor';
+interface Props {draft:Configuration;defaults:Defaults;onChange:(patch:Partial<Configuration>)=>void;onStandardize?:()=>void;busy?:boolean}
+/** The draft configuration as six areas, in the order the CSR prompt is assembled. Four hold the scenario: the customer scenario
+ *  (what the customer wants; never sent to the CSR), the CSR case record (what is already on file), the searchable records (what a
+ *  lookup returns) and the shared CSR policy (what rules the agent must follow). Then the behavioral modules (how the agent
+ *  communicates): every module of the draft, built-in or researcher-made, in one list in prompt order, ending with Add module.
+ *  Last, Failures: one scripted failure, None by default, and what the agent does after it, which is available only with the
+ *  failure it is paired with. Everything else a configuration can
+ *  carry has no control here; if a draft carries such a setting anyway, it is named at the top so it cannot act as an unseen
+ *  experimental variable. */
+export function StackPanel({draft,defaults,onChange,onStandardize,busy=false}:Props) {
+ const [added,setAdded]=useState<string|null>(null);
+ const behavioral=[...draft.modules].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
  const update=(module:Module)=>onChange({modules:draft.modules.map(current=>current.id===module.id?module:current)});
- // Built-in modules added after this draft was created (for example the exploratory expertise module) can be added without replacing the draft.
- const missing=defaults.configuration.modules.filter(module=>!draft.modules.some(current=>current.id===module.id));
- const builtinScenario=defaults.scenarios.find(s=>s.id===draft.scenario.id);
- const selectScenario=(id:string)=>{
-  const next=defaults.scenarios.find(s=>s.id===id);
-  if(!next||next.id===draft.scenario.id)return;
-  const edited=JSON.stringify(draft.scenario)!==JSON.stringify(builtinScenario);
-  if(edited&&!window.confirm(`Replace "${draft.scenario.name}" and discard your edits to its scenario details?`))return;
-  onChange({scenario:clone(next)});
- };
+ const addModule=()=>{const module=addedModule(draft.modules);setAdded(module.id);onChange({modules:[...draft.modules,module]});};
+ const scenario=draft.scenario;
+ const setScenario=(patch:Partial<Scenario>)=>onChange({scenario:{...scenario,...patch}});
+ const hidden=hiddenSettings(draft,defaults.configuration);
+ const failures=failureSettings(draft,defaults.configuration);
+ // The recovery comparison belongs to the failures it names (Broken promise in the defaults); with any other it is shown switched off.
+ const paired=failures?(failures.recovery.appliesTo??[]).map(key=>failures.failure.options.find(option=>option.key===key)?.label??key).join(' or '):'';
+ const recoveryOn=failures?recoveryApplies(failures.failure,failures.recovery):false;
  return <section className="panel stack-panel" aria-labelledby="stack-heading">
   <div className="panel-title"><div><span className="panel-index">DRAFT</span><h2 id="stack-heading">Module stack</h2></div><span className="count-badge">{draft.modules.filter(m=>m.enabled).length} enabled</span></div>
   <div className="panel-scroll stack-scroll">
-   <div className="scenario-overview">
-    {defaults.scenarios.length>1&&<label className="field scenario-picker"><span>Scenario</span><select aria-label="Scenario" value={builtinScenario?draft.scenario.id:''} onChange={e=>selectScenario(e.target.value)}>
-     {!builtinScenario&&<option value="" disabled>{draft.scenario.name} (custom)</option>}
-     {defaults.scenarios.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-    </select></label>}
-    <h3 className="scenario-title">{draft.scenario.name}</h3>
-    <p className="task-brief">{draft.scenario.customerBrief}</p>
-    <details className="foundation-card scenario-details"><summary><span>Scenario details</span></summary><div className="detail-body">
-     <TextField label="Scenario name" value={draft.scenario.name} onChange={name=>onChange({scenario:{...draft.scenario,name}})}/>
-     {scenarioFields.map(({key,label,hint})=><Field key={key} label={label} value={draft.scenario[key]} onChange={value=>onChange({scenario:{...draft.scenario,[key]:value}})} hint={hint} rows={key==='facts'||key==='policies'?5:3}/>)}
-     <details className="editor-details"><summary>Private customer background</summary><Field label="Customer-only background" value={draft.scenario.privateCustomerBackground??''} onChange={privateCustomerBackground=>onChange({scenario:{...draft.scenario,privateCustomerBackground}})} hint="Excluded from CSR instructions. Share details in customer messages only when you choose." rows={5}/></details>
-    </div></details>
-   </div>
-   <PolicyCard scenario={draft.scenario} builtin={builtinScenario?builtinScenario.csrPolicy??null:defaults.configuration.scenario.csrPolicy??null} onChange={csrPolicy=>onChange({scenario:{...draft.scenario,csrPolicy}})}/>
-   <div className="module-order-heading"><span>Behavioral modules</span><span>Prompt order, top to bottom</span></div>
-   <div className="module-list">{ordered.map((module,index)=><ModuleEditor key={module.id} module={module} builtin={defaults.configuration.modules.find(m=>m.id===module.id)} index={index} count={ordered.length} onChange={update} onMove={direction=>onChange({modules:reorderModules(draft.modules,module.id,direction)})} onRemove={()=>onChange({modules:draft.modules.filter(m=>m.id!==module.id)})}/>)}</div>
-   {missing.map(module=><button key={module.id} className="add-module" onClick={()=>onChange({modules:[...draft.modules,{...clone(module),enabled:false,order:Math.max(-1,...draft.modules.map(m=>m.order))+1}]})}><span aria-hidden="true">+</span> Add built-in module: {module.name}</button>)}
-   <button className="add-module" onClick={()=>onChange({modules:[...draft.modules,createModule(Math.max(-1,...draft.modules.map(m=>m.order))+1)]})}><span aria-hidden="true">+</span> Add module</button>
+   {hidden.length>0&&<div className="hidden-settings" role="status" aria-label="Settings not shown on this screen">
+    <p><strong>This draft has settings that this screen does not show.</strong> They still apply to new conversations:</p>
+    <ul>{hidden.map(item=><li key={item}>{item}</li>)}</ul>
+    {onStandardize&&<p><button type="button" className="text-button" onClick={onStandardize} disabled={busy}>Use standard settings</button> A copy of this draft is saved first. View Prompt shows the full text either way.</p>}
+   </div>}
+   <section className="stack-layer scenario-overview" aria-labelledby="customer-heading">
+    <div className="layer-heading"><h3 id="customer-heading"><span className="layer-number" aria-hidden="true">1</span>Customer Scenario</h3><span>What does the customer want?</span></div>
+    <TextField label="Scenario name" value={scenario.name} onChange={name=>setScenario({name})}/>
+    <Field label="Customer task" value={scenario.customerBrief} onChange={customerBrief=>setScenario({customerBrief})} rows={3} hint={scenario.promptVersion==null?'Shown to the customer. This earlier-format scenario also sends it to the CSR.':'Shown to the customer, not to the CSR.'}/>
+    <Field label="Preferences and private constraints" value={scenario.privateCustomerBackground??''} onChange={privateCustomerBackground=>setScenario({privateCustomerBackground})} rows={5} hint="Shown only to the customer. The CSR learns it when the customer says it."/>
+   </section>
+   <section className="stack-layer scenario-overview" aria-labelledby="record-heading">
+    <div className="layer-heading"><h3 id="record-heading"><span className="layer-number" aria-hidden="true">2</span>CSR Case Record</h3><span>What is already on file?</span></div>
+    <Field label="Case record (Markdown)" value={scenario.facts} onChange={facts=>setScenario({facts})} rows={8} hint="Sent to the CSR as written."/>
+   </section>
+   <section className="stack-layer scenario-overview" aria-labelledby="records-heading">
+    <div className="layer-heading"><h3 id="records-heading"><span className="layer-number" aria-hidden="true">3</span>Searchable Records</h3><span>What can the agent look up?</span></div>
+    <Field label="Searchable records (Markdown)" value={scenario.searchableRecords??''} onChange={searchableRecords=>setScenario({searchableRecords})} rows={6} hint={scenario.promptVersion===3?'Static data standing in for airline systems. Sent to the CSR as written.':'Static data standing in for airline systems. This earlier-format scenario keeps its flight options in the case record; Menu > Load updated defaults brings in the four-section scenario.'}/>
+   </section>
+   <PolicyEditor number={4} value={draft.policyText??''} defaultValue={defaults.configuration.policyText??null} onChange={policyText=>onChange({policyText})}/>
+   <section className="stack-layer" aria-labelledby="modules-heading">
+    <div className="layer-heading"><h3 id="modules-heading"><span className="layer-number" aria-hidden="true">5</span>Behavioral Modules</h3><span>How does the agent communicate?</span></div>
+    <div className="module-list">{behavioral.map((module,index)=><ModuleEditor key={module.id} module={module} index={index} count={behavioral.length} onChange={update} onMove={direction=>onChange({modules:reorderModules(draft.modules,module.id,direction)})}
+     {...(isCustomModule(module,defaults.configuration)?{custom:true,defaultOpen:module.id===added,onRemove:()=>onChange({modules:draft.modules.filter(current=>current.id!==module.id)})}:{})}/>)}</div>
+    <button type="button" className="add-module" onClick={addModule}><span aria-hidden="true">+</span> Add module</button>
+   </section>
+   {failures&&<section className="stack-layer" aria-labelledby="failures-heading">
+    <div className="layer-heading"><h3 id="failures-heading"><span className="layer-number" aria-hidden="true">6</span>Failures</h3><span>What goes wrong, and what follows?</span></div>
+    <div className="failure-list">
+     <ModuleEditor module={failures.failure} offLabel="None" onChange={failure=>onChange(failurePatch(failure,failures.recovery))}/>
+     <ModuleEditor module={failures.recovery} linked unavailable={recoveryOn?undefined:'Only with '+paired} onChange={changed=>onChange({failure:failures.failure,failureRecovery:{...failures.recovery,...changed}})}/>
+    </div>
+    <p className="help">After the failure is the recovery comparison for {paired}: the same failed outcome, with or without one way forward. It is switched off for None and for every other failure.</p>
+   </section>}
   </div>
   <div className="draft-footnote">Used for the next conversation</div>
  </section>;
-}
-/** CSR Policy & Task Knowledge: what the CSR knows and may do, by topic. A controlled baseline kept apart from the style modules. */
-function PolicyCard({scenario,builtin,onChange}:{scenario:Scenario;builtin:CsrPolicy|null;onChange:(policy:CsrPolicy)=>void}) {
- const policy=scenario.csrPolicy;
- if(!policy)return <details className="foundation-card policy-editor"><summary><span>CSR policy &amp; task knowledge</span><span className="order-tag">Not in this draft</span></summary><div className="detail-body">
-  <p className="help">This draft was created before the policy layer existed, so its prompt contains the scenario details only.</p>
-  {builtin&&<button className="button secondary small" onClick={()=>onChange(clone(builtin))}>Add the default policy layer</button>}
- </div></details>;
- return <details className="foundation-card policy-editor"><summary><span>CSR policy &amp; task knowledge</span><span className="order-tag">{policy.enabled?'On':'Off'}</span></summary><div className="detail-body">
-  <label className="checkbox-label"><input type="checkbox" aria-label="Include CSR policy and task knowledge in the prompt" checked={policy.enabled} onChange={e=>onChange({...policy,enabled:e.target.checked})}/>Include in the prompt</label>
-  <p className="help">What the CSR knows and which actions are permitted, by topic. This is a controlled baseline: the same text is sent in every behavioral condition, as its own prompt section after the scenario and before the modules, and it is never shown to participants. Topics marked “not defined” are unknown to the CSR; it must not offer, deny or invent them. All actions are simulated in dialogue; the backend performs no booking, refund or messaging.</p>
-  {policy.entries.map((entry,index)=><Field key={entry.id} label={entry.title} value={entry.text} onChange={text=>onChange({...policy,entries:policy.entries.map((item,i)=>i===index?{...item,text}:item)})} rows={4}/>)}
-  {builtin&&<button className="text-button" onClick={()=>onChange({...clone(builtin),enabled:policy.enabled})}>Restore default policy text</button>}
- </div></details>;
 }

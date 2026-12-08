@@ -46,8 +46,20 @@ participant sessions on that server.
 
 ## 3. Configure a High or Low condition
 
-1. The left panel shows, top to bottom: the **Base prompt** (always first in the assembled prompt), the
-   **Flight cancellation** scenario, and the behavioral modules in prompt order.
+1. The left panel shows, top to bottom: **1 Customer Scenario** (the scenario name, the customer task and the
+   customer's preferences and private constraints, none of which is sent to the CSR), **2 CSR Case Record** (what
+   is already on file), **3 Searchable Records** (what a lookup returns: the replacement flight and its cabin
+   availability), **4 CSR Policy** (one document, shared by every condition), **5 Behavioral Modules** in prompt
+   order (the five style modules, then **CSR expertise / experience**, then **+ Add module** for a custom module)
+   and **6 Failures** (one scripted service failure, **None** unless the test plan names one, and, only with
+   Broken promise, what the agent does after it). Every module is off until you switch it on (local build). If the panel starts with "This
+   draft has settings that this screen does not show", or the Searchable Records field is empty, the draft came
+   from an older configuration: use **Menu > Load updated defaults** to get the current scenario (the older
+   draft is kept as a saved configuration), unless the test plan calls for that older configuration.
+
+   When a failure is selected, the agent is instructed to fail on purpose at one point of the conversation.
+   Judge it from the transcript: the selection only puts the instruction into the prompt. Session details and
+   the observation record name the failure; the conversation itself never does.
 2. Enable **one** module and choose its condition. Leave every other module disabled unless the test plan says
    otherwise, and note any deviation in your observation.
 
@@ -58,14 +70,13 @@ participant sessions on that server.
    | Small talk | High / Low | |
    | Competence language | High / Low | How the CSR talks about its actions, not how well it solves the problem |
    | Response speed | Fast (2 s) / Slow (8 s) | A display delay added by the browser; no prompt text |
-   | CSR expertise / experience | High / Low | Exploratory, disabled by default, **local build only** |
 
 3. Reorder modules with the ↑/↓ arrows only if the plan calls for it. **View Prompt → Draft preview** shows
    exactly what will be sent.
 4. Do not edit module text, the scenario or the policy text during a comparison. If you must, say so in Notes
    and use **Menu > Load updated defaults** afterwards.
-5. **Local build only:** the card **CSR policy & task knowledge** (below the scenario) is on by default and is the
-   same in every condition. Leave it as it is for a whole comparison and record whether it was on.
+5. **Local build only:** the **CSR Policy** text is the same in every condition and has no switch. Leave it as it
+   is for a whole comparison; if you change it, reset it afterwards with **Reset to default policy**.
 
 A module that is **disabled** is not the same as **Low**: with a module off, the CSR already apologizes when a
 customer is upset and often says "I can offer…". Low actively suppresses that. Decide which comparison you mean
