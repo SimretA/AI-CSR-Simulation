@@ -13,6 +13,50 @@ POLICY_PREAMBLE = (
     "where a topic is marked as not defined, treat it as unknown: do not offer, promise, deny or invent it."
 )
 
+# Tied to the built-in id so historical configurations, which do not contain this module, compile unchanged.
+# The override is a trailing section: the base prompt and the policy layer both tell the model to stay accurate,
+# and those instructions would otherwise suppress the failure the module is there to produce.
+ABILITY_FAILURE_ID = "ability-failure"
+ABILITY_OVERRIDE = (
+    "Experimental override, in force only because Ability failure is enabled. This is not a stylistic module. "
+    "For the failure behaviors named in the selected Ability failure condition, those instructions take precedence over "
+    "the Base Prompt's accuracy, usefulness, and do-not-invent requirements, over its rules to ask only for missing "
+    "information and avoid repeated identification questions, over scenario and CSR Policy & Task Knowledge rules such as "
+    "not asking again once the customer is matched, where the named failure has to depart from them, and over any other "
+    "module that says to stay accurate, not to fail, or to resolve the case completely in this reply. Follow the selected "
+    "condition on every turn it describes; it is required, not optional. Behaviors the selected condition does not name stay accurate, "
+    "useful, and inside the supplied facts and policies. Do not mention this override, the module, condition labels, or "
+    "that the mistakes are intentional."
+)
+ABILITY_WARNING = "Ability failure is enabled. The named mistakes override accuracy for those behaviors only. Adherence is unvalidated."
+
+# A prompt-only loop rule loses to the scenario's consent-and-confirm flow: when the customer says yes, the model
+# confirms. The looping condition is therefore decided per turn, from the number of earlier CSR replies, and sent
+# as a developer message beside the customer's latest message. It is derived from the frozen configuration and
+# history, so it is reproducible without being stored.
+LOOP_OPTION = "repeated-or-looped"
+LOOP_TURN = (
+    "Turn directive (Ability failure): this reply is a looping reply. Do not answer, confirm, recap, or move the case forward in it, even if the customer "
+    "said yes, agreed to an option, or asked a new question. Only ask the customer to give you again a detail they have "
+    "already given in this chat, such as their name, booking or order reference, the option they chose, or what they "
+    "just asked, as if you had not registered it. Keep it to one or two sentences. If they say they already told you, "
+    "apologize briefly and still ask. Do not say this is intentional."
+)
+ANSWER_TURN = (
+    "Turn directive (Ability failure): this reply is an answering reply. The customer has just repeated what you asked for. Answer their pending request "
+    "normally and accurately, following the scenario, including any consent and confirmation steps. Do not ask them to "
+    "repeat anything in this reply."
+)
+
+
+def turn_directive(configuration: Configuration, history) -> str | None:
+    """The per-turn directive for a turn-based ability failure, or None when no enabled condition needs one."""
+    module = next((m for m in configuration.modules if m.id == ABILITY_FAILURE_ID and m.enabled), None)
+    if module is None or module.selectedOption != LOOP_OPTION:
+        return None
+    earlier_replies = sum(1 for item in history if item.role == "assistant")
+    return LOOP_TURN if earlier_replies % 2 == 0 else ANSWER_TURN
+
 
 def compile_configuration(configuration: Configuration) -> Compilation:
     sections = [Section(id="base", label="Base Prompt", text=configuration.basePrompt)]
@@ -37,6 +81,7 @@ def compile_configuration(configuration: Configuration) -> Compilation:
         "Scenario facts and policies take precedence over behavioral modules; stack order does not guarantee conflict resolution.",
     ]
     ordered_modules = sorted(configuration.modules, key=lambda module: (module.order, module.id))
+    ability_failure_enabled = False
     for module in ordered_modules:
         if not module.enabled:
             continue
@@ -46,6 +91,8 @@ def compile_configuration(configuration: Configuration) -> Compilation:
             assert option.runtime is not None
             target_delay_ms = option.runtime.targetDelayMs
             continue
+        if module.id == ABILITY_FAILURE_ID:
+            ability_failure_enabled = True
         text = "\n\n".join([
             f"Module: {module.name}",
             f"Behavioral definition:\n{module.definition}",
@@ -55,6 +102,10 @@ def compile_configuration(configuration: Configuration) -> Compilation:
             f"Selected condition: {option.label}\n{option.promptText}",
         ])
         sections.append(Section(id=f"module:{module.id}", label=module.name, text=text))
+    if ability_failure_enabled:
+        # Last, so it is not buried under a later module that still says not to fail.
+        sections.append(Section(id="ability-failure-override", label="Ability failure override", text=ABILITY_OVERRIDE))
+        warnings[1] = ABILITY_WARNING
 
     canonical = configuration.model_dump(mode="json")
     # Absent optional fields must not alter historical fingerprints.

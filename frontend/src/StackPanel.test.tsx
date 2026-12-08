@@ -1,15 +1,15 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { StackPanel } from './StackPanel';
 import { createModule, reorderModules, reviseConfiguration } from './configuration';
 import { configuration } from './test/fixtures';
-import type { Configuration, Module } from './types';
+import type { Configuration, Module, Scenario } from './types';
 
 function named(order:number,name:string,patch:Partial<Module>={}):Module { return {...createModule(order),id:name.toLowerCase().replace(/\s+/g,'-'),name,...patch}; }
-function Harness({initial}:{initial:Configuration}) {
+function Harness({initial,scenarios=[initial.scenario]}:{initial:Configuration;scenarios?:Scenario[]}) {
  const [draft,setDraft]=useState(initial);
- return <><StackPanel draft={draft} defaults={{configuration:initial,scenarios:[initial.scenario]}} onChange={patch=>setDraft(current=>reviseConfiguration(current,patch))}/><output data-testid="state">{JSON.stringify(draft)}</output></>;
+ return <><StackPanel draft={draft} defaults={{configuration:initial,scenarios}} onChange={patch=>setDraft(current=>reviseConfiguration(current,patch))}/><output data-testid="state">{JSON.stringify(draft)}</output></>;
 }
 const state=()=>JSON.parse(screen.getByTestId('state').textContent!) as Configuration;
 const visibleOrder=()=>screen.getAllByRole('article').map(article=>article.getAttribute('aria-label'));
@@ -66,5 +66,31 @@ describe('prompt module reordering', () => {
   expect(reorderModules(modules,'b',1)).toBe(modules);
   expect(reorderModules(modules,'missing',1)).toBe(modules);
   expect(reorderModules(modules,'b',-1).map(m=>m.id)).toEqual(['b','a']);
+ });
+});
+
+describe('scenario selection', () => {
+ const setup=()=>{
+  const draft={...configuration(),modules:[named(0,'Self reference',{enabled:true})]};
+  const other:Scenario={...draft.scenario,id:'lost-package',name:'Delayed package',facts:'Order NW-30522'};
+  render(<Harness initial={draft} scenarios={[draft.scenario,other]}/>);
+  return {draft,other};
+ };
+ it('replaces only the scenario when another built-in scenario is chosen',()=>{
+  const {draft,other}=setup();
+  fireEvent.change(screen.getByRole('combobox',{name:'Scenario'}),{target:{value:'lost-package'}});
+  expect(state().scenario).toEqual(other);
+  expect(state().modules).toEqual(draft.modules);
+  expect(state().basePrompt).toBe(draft.basePrompt);
+ });
+ it('asks before discarding edits to the current scenario',()=>{
+  const {draft}=setup();
+  fireEvent.change(screen.getByLabelText('Facts available to the CSR'),{target:{value:'Edited facts'}});
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
+  fireEvent.change(screen.getByRole('combobox',{name:'Scenario'}),{target:{value:'lost-package'}});
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(state().scenario.id).toBe(draft.scenario.id);
+  expect(state().scenario.facts).toBe('Edited facts');
+  confirm.mockRestore();
  });
 });

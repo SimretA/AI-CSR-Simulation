@@ -157,7 +157,7 @@ class Section(StrictModel):
 
 class Compilation(StrictModel):
     prompt: Annotated[str, StringConstraints(max_length=20_000_000)]
-    sections: Annotated[list[Section], Field(max_length=103)]
+    sections: Annotated[list[Section], Field(max_length=104)]
     runtime: Runtime
     fingerprint: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
     warnings: Annotated[list[ShortText], Field(max_length=100)]

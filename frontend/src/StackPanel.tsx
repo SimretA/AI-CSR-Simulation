@@ -16,11 +16,22 @@ export function StackPanel({draft,defaults,onChange}:Props) {
  const update=(module:Module)=>onChange({modules:draft.modules.map(current=>current.id===module.id?module:current)});
  // Built-in modules added after this draft was created (for example the exploratory expertise module) can be added without replacing the draft.
  const missing=defaults.configuration.modules.filter(module=>!draft.modules.some(current=>current.id===module.id));
+ const builtinScenario=defaults.scenarios.find(s=>s.id===draft.scenario.id);
+ const selectScenario=(id:string)=>{
+  const next=defaults.scenarios.find(s=>s.id===id);
+  if(!next||next.id===draft.scenario.id)return;
+  const edited=JSON.stringify(draft.scenario)!==JSON.stringify(builtinScenario);
+  if(edited&&!window.confirm(`Replace "${draft.scenario.name}" and discard your edits to its scenario details?`))return;
+  onChange({scenario:clone(next)});
+ };
  return <section className="panel stack-panel" aria-labelledby="stack-heading">
   <div className="panel-title"><div><span className="panel-index">DRAFT</span><h2 id="stack-heading">Module stack</h2></div><span className="count-badge">{draft.modules.filter(m=>m.enabled).length} enabled</span></div>
   <div className="panel-scroll stack-scroll">
-   <details className="foundation-card base-editor"><summary><span>Base prompt</span><span className="order-tag">Always first</span></summary><div className="detail-body"><Field label="Base prompt instructions" value={draft.basePrompt} onChange={basePrompt=>onChange({basePrompt})} rows={14}/><p className="help">The Base Prompt is always the first section of the assembled prompt, followed by the scenario and then the enabled modules in the order shown below. Facts and permissions take precedence. Stack order does not reliably resolve semantic conflicts.</p></div></details>
    <div className="scenario-overview">
+    {defaults.scenarios.length>1&&<label className="field scenario-picker"><span>Scenario</span><select aria-label="Scenario" value={builtinScenario?draft.scenario.id:''} onChange={e=>selectScenario(e.target.value)}>
+     {!builtinScenario&&<option value="" disabled>{draft.scenario.name} (custom)</option>}
+     {defaults.scenarios.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+    </select></label>}
     <h3 className="scenario-title">{draft.scenario.name}</h3>
     <p className="task-brief">{draft.scenario.customerBrief}</p>
     <details className="foundation-card scenario-details"><summary><span>Scenario details</span></summary><div className="detail-body">
@@ -29,7 +40,7 @@ export function StackPanel({draft,defaults,onChange}:Props) {
      <details className="editor-details"><summary>Private customer background</summary><Field label="Customer-only background" value={draft.scenario.privateCustomerBackground??''} onChange={privateCustomerBackground=>onChange({scenario:{...draft.scenario,privateCustomerBackground}})} hint="Excluded from CSR instructions. Share details in customer messages only when you choose." rows={5}/></details>
     </div></details>
    </div>
-   <PolicyCard scenario={draft.scenario} builtin={defaults.scenarios.find(s=>s.id===draft.scenario.id)?.csrPolicy??defaults.configuration.scenario.csrPolicy??null} onChange={csrPolicy=>onChange({scenario:{...draft.scenario,csrPolicy}})}/>
+   <PolicyCard scenario={draft.scenario} builtin={builtinScenario?builtinScenario.csrPolicy??null:defaults.configuration.scenario.csrPolicy??null} onChange={csrPolicy=>onChange({scenario:{...draft.scenario,csrPolicy}})}/>
    <div className="module-order-heading"><span>Behavioral modules</span><span>Prompt order, top to bottom</span></div>
    <div className="module-list">{ordered.map((module,index)=><ModuleEditor key={module.id} module={module} builtin={defaults.configuration.modules.find(m=>m.id===module.id)} index={index} count={ordered.length} onChange={update} onMove={direction=>onChange({modules:reorderModules(draft.modules,module.id,direction)})} onRemove={()=>onChange({modules:draft.modules.filter(m=>m.id!==module.id)})}/>)}</div>
    {missing.map(module=><button key={module.id} className="add-module" onClick={()=>onChange({modules:[...draft.modules,{...clone(module),enabled:false,order:Math.max(-1,...draft.modules.map(m=>m.order))+1}]})}><span aria-hidden="true">+</span> Add built-in module: {module.name}</button>)}
@@ -45,7 +56,7 @@ function PolicyCard({scenario,builtin,onChange}:{scenario:Scenario;builtin:CsrPo
   <p className="help">This draft was created before the policy layer existed, so its prompt contains the scenario details only.</p>
   {builtin&&<button className="button secondary small" onClick={()=>onChange(clone(builtin))}>Add the default policy layer</button>}
  </div></details>;
- return <details className="foundation-card policy-editor"><summary><span>CSR policy &amp; task knowledge</span><span className="order-tag">{policy.enabled?'After scenario':'Off'}</span></summary><div className="detail-body">
+ return <details className="foundation-card policy-editor"><summary><span>CSR policy &amp; task knowledge</span><span className="order-tag">{policy.enabled?'On':'Off'}</span></summary><div className="detail-body">
   <label className="checkbox-label"><input type="checkbox" aria-label="Include CSR policy and task knowledge in the prompt" checked={policy.enabled} onChange={e=>onChange({...policy,enabled:e.target.checked})}/>Include in the prompt</label>
   <p className="help">What the CSR knows and which actions are permitted, by topic. This is a controlled baseline: the same text is sent in every behavioral condition, as its own prompt section after the scenario and before the modules, and it is never shown to participants. Topics marked “not defined” are unknown to the CSR; it must not offer, deny or invent them. All actions are simulated in dialogue; the backend performs no booking, refund or messaging.</p>
   {policy.entries.map((entry,index)=><Field key={entry.id} label={entry.title} value={entry.text} onChange={text=>onChange({...policy,entries:policy.entries.map((item,i)=>i===index?{...item,text}:item)})} rows={4}/>)}
