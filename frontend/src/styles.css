@@ -270,7 +270,7 @@ h1{font-size:17px}
 .stack-scroll{padding:14px 12px}
 .scenario-overview{margin-bottom:16px}
 .scenario-overview .field{margin-bottom:8px}
-.task-brief{font-size:12px;color:#636363;line-height:1.6;overflow-wrap:anywhere}
+.task-brief{font-size:12px;color:#636363;line-height:1.6;overflow-wrap:anywhere;white-space:pre-line}
 .scenario-details{margin-top:8px;border:0;background:transparent}
 .scenario-details>summary{padding:5px 0;min-height:0;font-size:11px;color:#606060}
 .scenario-details .detail-body{padding:12px 0}
@@ -430,6 +430,12 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 .module-card>select{min-width:0}
 .module-card>.editor-details{grid-column:1 / -1;min-width:0}
 .module-heading h4{overflow-wrap:anywhere}
+/* A card whose condition list also switches it (Failures): the list gets the full width so its longer labels are readable. */
+.module-card.stacked{grid-template-columns:minmax(0,1fr);row-gap:7px}
+.failure-list{display:flex;flex-direction:column;gap:8px}
+.failure-list+.help{margin:10px 0 0}
+.module-card.unavailable{background:#f7f7f7}
+.module-card.unavailable h4,.module-card.unavailable>select{color:#767676}
 .condition-prompt legend{font-size:13px;font-weight:600}
 .option-editor{min-width:0}
 
@@ -453,7 +459,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 .observation-auto dt{color:#767676;font-size:10px;letter-spacing:.4px;text-transform:uppercase}
 .observation-auto dd{margin:0;overflow-wrap:anywhere}
 .observation-dialog .field{margin-bottom:10px}
-/* Configuration layers: scenario, shared CSR policy, behavioral modules. */
+/* Configuration layers: customer scenario, case record, searchable records, shared CSR policy, behavioral modules, failures. */
 .stack-layer{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 .layer-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .layer-heading h3{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:#222}

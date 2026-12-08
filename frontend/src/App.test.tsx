@@ -396,3 +396,59 @@ it('edits the shared policy in the draft, saves and reloads it, and leaves a fro
  expect(localStorage.getItem('csat-prompt-stack:set-aside-drafts:v1')).toBeNull();
  expect(api.chat).not.toHaveBeenCalled();
 });
+it('carries a selected failure and what follows it into the preview, the frozen conversation and the chat request, and sends none by default',async()=>{
+ const option=(key:string,label:string)=>({key,label,promptText:'Instruction for '+label});
+ const standard:Configuration={...configuration(),modules:[createModule(0)],
+  failure:{...createModule(0),id:'failure',name:'Failure',selectedOption:'wrong_information',options:[option('wrong_information','Wrong information'),option('repeated_or_looped','Repeated or looped'),option('broken_promise','Broken promise')]},
+  failureRecovery:{...createModule(1),id:'failure-recovery',name:'After the failure',selectedOption:'no_way_forward',appliesTo:['broken_promise'],options:[option('no_way_forward','No way forward'),option('offer_next_step','Offer a next step')]}};
+ vi.mocked(api.defaults).mockResolvedValue({configuration:standard,scenarios:[standard.scenario]});
+ vi.mocked(api.health).mockResolvedValue({status:'ok',configured:true,apiKeyPresent:true,requestedModel:'fixture-model',providerVerified:false});
+ vi.mocked(api.chat).mockImplementation(async body=>({text:'CSR reply',actualModel:'fixture-model',fingerprint:body.fingerprint,modelLatencyMs:1,sessionId:body.sessionId,requestId:body.requestId}));
+ const none=expect.objectContaining({failure:expect.objectContaining({enabled:false}),failureRecovery:expect.objectContaining({enabled:false})});
+ const selected=expect.objectContaining({failure:expect.objectContaining({enabled:true,selectedOption:'broken_promise'}),failureRecovery:expect.objectContaining({enabled:true,selectedOption:'offer_next_step'})});
+ const say=async(text:string,reply:number)=>{
+  fireEvent.change(screen.getByLabelText('Customer message'),{target:{value:text}});
+  fireEvent.click(screen.getByRole('button',{name:'Send message'}));
+  await waitFor(()=>expect(screen.getAllByText('CSR reply')).toHaveLength(reply));
+ };
+ render(<App/>);await screen.findByText('Configured (untested)');
+ // None is the default: the preview and a conversation started now carry both settings switched off.
+ await waitFor(()=>expect(api.compile).toHaveBeenLastCalledWith(none,expect.any(AbortSignal)));
+ fireEvent.click(screen.getByRole('button',{name:'New conversation'}));
+ await screen.findByText('Draft matches session');
+ await say('My flight was canceled.',1);
+ expect(vi.mocked(api.chat).mock.calls[0][0]).toEqual(expect.objectContaining({message:'My flight was canceled.',configuration:none}));
+ fireEvent.click(screen.getByText('Session details'));
+ expect(document.querySelector('.condition-chips')).toHaveTextContent('All behavioral modules disabled');
+ // Selecting a failure changes the draft only; the running conversation keeps the condition it was started with.
+ expect(screen.getByLabelText('Condition for After the failure')).toBeDisabled(); // not available until Broken promise is selected
+ fireEvent.change(screen.getByLabelText('Condition for Failure'),{target:{value:'wrong_information'}});
+ await waitFor(()=>expect(api.compile).toHaveBeenLastCalledWith(expect.objectContaining({failure:expect.objectContaining({enabled:true,selectedOption:'wrong_information'}),failureRecovery:expect.objectContaining({enabled:false})}),expect.any(AbortSignal)));
+ expect(screen.getByLabelText('Condition for After the failure')).toBeDisabled();
+ fireEvent.change(screen.getByLabelText('Condition for Failure'),{target:{value:'broken_promise'}});
+ fireEvent.change(screen.getByLabelText('Condition for After the failure'),{target:{value:'offer_next_step'}});
+ await waitFor(()=>expect(api.compile).toHaveBeenLastCalledWith(selected,expect.any(AbortSignal)));
+ expect(screen.getByText('Draft changes pending')).toBeInTheDocument();
+ await say('Can you confirm my upgrade?',2);
+ expect(vi.mocked(api.chat).mock.calls[1][0]).toEqual(expect.objectContaining({configuration:none}));
+ // A new conversation freezes the selection, and every turn of it sends the failure with the conversation so far.
+ fireEvent.click(screen.getByRole('button',{name:'New conversation'}));
+ await screen.findByText('Draft matches session');
+ await say('Can you confirm my upgrade?',1);
+ await say('Were you able to confirm it?',2);
+ expect(api.chat).toHaveBeenCalledTimes(4);
+ expect(vi.mocked(api.chat).mock.calls[2][0]).toEqual(expect.objectContaining({message:'Can you confirm my upgrade?',history:[],configuration:selected}));
+ expect(vi.mocked(api.chat).mock.calls[3][0]).toEqual(expect.objectContaining({message:'Were you able to confirm it?',configuration:selected,
+  history:[{role:'user',content:'Can you confirm my upgrade?'},{role:'assistant',content:'CSR reply'}]}));
+ // The researcher sees the condition by name in the session details; the transcript itself carries no condition name.
+ fireEvent.click(screen.getByText('Session details'));
+ expect(document.querySelector('.condition-chips')).toHaveTextContent('Failure: Broken promise');
+ expect(document.querySelector('.condition-chips')).toHaveTextContent('After the failure: Offer a next step');
+ expect(document.querySelector('.condition-instructions')).toHaveTextContent('Instruction for Broken promise');
+ expect(screen.getByRole('log')).not.toHaveTextContent(/Broken promise|Offer a next step|Failure/);
+ // Back to None: the next preview sends no failure, and the frozen conversation still has its own.
+ fireEvent.change(screen.getByLabelText('Condition for Failure'),{target:{value:''}});
+ await waitFor(()=>expect(api.compile).toHaveBeenLastCalledWith(none,expect.any(AbortSignal)));
+ expect(screen.getByLabelText('Condition for After the failure')).toBeDisabled();
+ expect(document.querySelector('.condition-chips')).toHaveTextContent('Failure: Broken promise');
+});

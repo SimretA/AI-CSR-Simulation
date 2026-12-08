@@ -67,7 +67,7 @@ def test_reordered_flight_modules_reach_the_provider_in_display_order():
         by_id['emotional-language']['order'], by_id['problem-solving-competence']['order'] = 0, 2
         by_id['self-reference']['order'] = 1
         compiled = client.post('/api/compile', json=config).json()
-        assert [s['id'] for s in compiled['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:emotional-language', 'module:problem-solving-competence']
+        assert [s['id'] for s in compiled['sections']] == ['base', 'scenario', 'records', 'policy', 'behavior', 'module:emotional-language', 'module:problem-solving-competence']
         response = client.post('/api/chat', json=chat_body(config, compiled))
     assert response.status_code == 200
     instructions = provider.calls[0][1]
@@ -84,12 +84,12 @@ def test_default_policy_is_one_shared_document_identical_in_every_condition():
         policy = config['policyText']
         assert 'csrPolicy' not in config['scenario'] and config['scenario']['policies'] == ''
         assert [line for line in policy.splitlines() if line.startswith('#')] == [
-            '# Airline CSR Policy', '## General Rules', '## Domain Knowledge', '## Booking / Modifications', '## Cancellations',
+            '# Airline CSR Policy', '## General Rules', '## Domain Knowledge', '## Booking / Modifications', '## Upgrades', '## Cancellations',
             '## Refunds / Compensation', '## Escalation']
         # The policy holds rules, not case facts: nothing in it names this booking, these flights or these airports.
         assert not re.search(r'UA[ -]?\d{4}|Jordan|JFK|LAX|ORD|\d{1,2}:\d{2}', policy)
         neutral = client.post('/api/compile', json=config).json()
-        assert [s['id'] for s in neutral['sections']] == ['base', 'scenario', 'policy']
+        assert [s['id'] for s in neutral['sections']] == ['base', 'scenario', 'records', 'policy']
         shared = {s['id']: s for s in neutral['sections']}
         assert shared['policy']['text'].endswith(policy) and neutral['prompt'].count('# Airline CSR Policy') == 1
         fingerprints = {neutral['fingerprint']}
@@ -99,23 +99,23 @@ def test_default_policy_is_one_shared_document_identical_in_every_condition():
                 next(m for m in candidate['modules'] if m['id'] == module['id']).update(enabled=True, selectedOption=option['key'])
                 compiled = client.post('/api/compile', json=candidate).json()
                 sections = {s['id']: s for s in compiled['sections']}
-                assert list(sections) == ['base', 'scenario', 'policy', 'behavior', f"module:{module['id']}"]
-                assert all(sections[key] == shared[key] for key in ('base', 'scenario', 'policy'))
+                assert list(sections) == ['base', 'scenario', 'records', 'policy', 'behavior', f"module:{module['id']}"]
+                assert all(sections[key] == shared[key] for key in ('base', 'scenario', 'records', 'policy'))
                 assert compiled['prompt'].count('# Airline CSR Policy') == 1 and compiled['prompt'].count('=== CSR Policy ===') == 1
                 assert option['promptText'] in sections[f"module:{module['id']}"]['text']
                 fingerprints.add(compiled['fingerprint'])
         assert len(fingerprints) == 11  # five prompt modules x two conditions, plus the neutral prompt
-    scenario = shared['scenario']['text']
-    # The facts of the existing case stay in the scenario layer.
-    for fact in ['Jordan Blake', 'UA-8821', 'UA 4492', 'weather and a ground stop at ORD', 'UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM',
-                 'Business Class upgrade preserved', 'Overnight hotel: not covered', 'UA 4521, JFK to LAX, is protected and stays unchanged', 'Confirmation UA-9934',
-                 'only after the customer explicitly agrees']:
-        assert fact in scenario, fact
-    # The existing confirmation and task-handling rules are stated once, in the policy.
+    # The facts of the existing case stay in the case record and the searchable records.
+    for fact in ['Jordan Blake', 'UA-8821', 'UA 4492', 'weather and a ground stop at ORD', 'UA 4521, JFK to LAX. It is protected and stays unchanged']:
+        assert fact in shared['scenario']['text'], fact
+    for fact in ['UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM', 'Business Class on UA 4510: seats available',
+                 'Confirmation UA-9934', 'only after the customer explicitly agrees']:
+        assert fact in shared['records']['text'], fact
+    # The existing confirmation, rebooking, refund, compensation and escalation rules are stated once, in the policy.
     for rule in ["obtain the customer's explicit agreement", 'A question, an expressed preference or a request for an explanation is not agreement',
                  'clearly labeled as simulated', 'Do not offer or imply other flights', 'Refunds cannot be determined in this chat',
                  'No compensation can be offered in this chat', 'Do not present them as a DOT rule', 'no supervisor transfer',
-                 'do not ask again once matched', 'Do not invent records']:
+                 'Overnight hotel accommodation is not covered when the recorded cause of the cancellation is weather', 'Do not invent records']:
         assert rule in policy and neutral['prompt'].count(rule) == 1, rule
 
 
@@ -127,42 +127,62 @@ EARLIER_FIELDS = {
 }
 
 
-def test_default_scenario_is_a_customer_task_and_one_case_record():
-    """The scenario layer is the case record alone: case facts, the one available option and its simulated outcome."""
+def test_default_scenario_gives_each_kind_of_information_its_own_home():
+    """Customer scenario (customer only), CSR case record (facts on file), searchable records (what a lookup returns) and
+    CSR policy (rules) are separate, and a conclusion such as upgrade eligibility is derived, not stored."""
     with client_for() as client:
         config = client.get('/api/defaults').json()['configuration']
         scenario = config['scenario']
         compiled = client.post('/api/compile', json=config).json()
-    record = scenario['facts']
-    # The three earlier fields are empty, so the CSR receives the name and the record and nothing else.
+    record, records, policy = scenario['facts'], scenario['searchableRecords'], config['policyText']
+    assert scenario['promptVersion'] == 3
+    # The three earlier fields are empty, so the CSR receives the record and the lookup data and no other scenario text.
     assert (scenario['policies'], scenario['requiredInformation'], scenario['permittedAssistance']) == ('', '', '')
-    sections = {s['id']: s['text'] for s in compiled['sections']}
-    assert sections['scenario'] == f"Scenario: Flight cancellation\n\nFacts available to the CSR:\n{record}"
-    assert [line for line in record.splitlines() if line.startswith('#')] == [
-        '## Booking', '## Disruption', '## Available option', '## Simulated outcome', '## Unchanged or not covered', '## Not in the record']
-    # No fact of the existing case is lost.
-    for fact in ['Jordan Blake', 'UA-8821', 'New York (JFK)', 'ORD was only a connection', 'UA 4492, LAX to ORD to JFK, departing today at 11:30 AM',
-                 'canceled because of weather and a ground stop at ORD', 'UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM',
-                 'purchased Business Class upgrade preserved', 'eligible to carry over', 'the only replacement', 'no same-day flight',
-                 'no other flight, date, time, route, airline, standby or waitlist option', 'fixed simulated options',
-                 'UA-9934', 'only after the customer explicitly agrees to that itinerary', 'recap covers the upgrade, the hotel limitation and the protected return flight',
-                 'UA 4521, JFK to LAX, is protected and stays unchanged whether or not the replacement is accepted', 'No change to it is available in this chat',
-                 'Overnight hotel: not covered for this weather cancellation', 'fictional rule of this scenario', 'Meals and ground transport: not defined']:
+    sections = {s['id']: s for s in compiled['sections']}
+    assert [(s['id'], s['label']) for s in compiled['sections']] == [
+        ('base', 'Role and Instruction Priority'), ('scenario', 'CSR Case Record: Flight cancellation'), ('records', 'Searchable Records'), ('policy', 'CSR Policy')]
+    assert sections['scenario']['text'].endswith('\n\n' + record) and sections['records']['text'].endswith('\n\n' + records)
+    assert [line for line in record.splitlines() if line.startswith('#')] == ['## Intake', '## Booking', '## Disruption', '## Not in the record']
+    assert [line for line in records.splitlines() if line.startswith('#')] == ['## Replacement flights for booking UA-8821', '## Simulated rebooking outcome']
+    # Case record: what is already on file. Intake is complete and the upgrade is a purchase, not an entitlement.
+    for fact in ['Completed before this chat: the customer is identified', 'This chat opened today at 6:00 AM', 'Jordan Blake', 'UA-8821', 'New York (JFK)', 'ORD was only a connection',
+                 'Purchased upgrade: Business Class', 'UA 4492, LAX to ORD to JFK, departing today at 11:30 AM',
+                 'canceled by the airline because of weather and a ground stop at ORD',
+                 'UA 4521, JFK to LAX. It is protected and stays unchanged whether or not a replacement is accepted', 'No change to it is available in this chat']:
         assert fact in record, fact
-    # Everything the earlier record listed as unknown is still listed as unknown.
-    assert EARLIER_FIELDS['facts'].split('Not in the record: ')[1] == record.split('## Not in the record\n\n')[1][0].lower() + record.split('## Not in the record\n\n')[1][1:]
-    # Customer-only and researcher-only text never reaches the CSR.
-    for hidden in (scenario['customerBrief'], scenario['privateCustomerBackground'], scenario['researcherChecklist']):
+    for conclusion in ['eligible', 'carry over', 'carries over', 'preserved', 'UA 4510', 'not covered']:
+        assert conclusion not in record, conclusion
+    # Searchable records: the one replacement, its schedule and the cabin availability the upgrade rule needs.
+    for fact in ['UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM', 'Business Class on UA 4510: seats available', 'the only replacement',
+                 'no same-day flight', 'no other flight, date, time, route, airline, standby or waitlist option', 'fixed simulated data',
+                 'UA-9934', 'only after the customer explicitly agrees to that itinerary', 'the hotel limitation and the protected return flight']:
+        assert fact in records, fact
+    assert 'eligible' not in records and 'preserved' not in records
+    # Policy: the rule that turns the purchase and the availability into an outcome, and the deadline check.
+    for rule in ['A purchased upgrade carries over to a replacement flight, at no additional charge, when both conditions hold',
+                 'the airline canceled the original flight', 'the searchable records show seats available in the upgraded cabin',
+                 'If the customer has not said, ask before recommending a replacement flight',
+                 'If a replacement flight arrives later than the customer says they need to arrive, say so plainly',
+                 'do not ask for a name or booking reference']:
+        assert rule in policy and compiled['prompt'].count(rule) == 1, rule
+    # Everything the earlier record listed as unknown is still unknown, and the arrival need is named as not on file.
+    unknown = record.split('## Not in the record\n\n')[1]
+    assert unknown.startswith('When the customer needs to arrive, the purpose or stakes of the trip, ticket price')
+    assert EARLIER_FIELDS['facts'].split('Not in the record: the purpose')[1] == unknown.split('the purpose')[1]
+    # Customer scenario: goal, preferred resolution and private constraints reach only the person playing the customer.
+    private = scenario['privateCustomerBackground']
+    assert 'Preferred resolution:' in private and 'Arrival constraint: flexible. Arriving in New York tomorrow still works.' in private
+    for hidden in (scenario['customerBrief'], private, scenario['researcherChecklist'], *private.split('\n')):
         assert hidden.strip() and hidden not in compiled['prompt']
-    for marker in ['client pitch', 'has a receipt', 'Researcher-only', 'resolution criterion']:
-        assert marker not in compiled['prompt']
-    # General rules are left to the policy: the record states the case, not how a CSR must behave in general.
-    for rule in ['Do not invent', 'not agreement', 'do not ask again', 'own expense', 'refund', 'compensation', 'supervisor', 'receipt', 'documentation']:
-        assert rule not in record, rule
-    for rule in ['is not agreement', 'do not ask again once matched', 'at their own expense', 'Refunds cannot be determined in this chat',
+    for marker in ['Arrival constraint', 'tomorrow still works', 'flexible', 'client pitch', 'has a receipt', 'Preferred resolution', 'Researcher-only', 'resolution criterion']:
+        assert marker not in compiled['prompt'], marker
+    # General rules are left to the policy: the records state the case, not how a CSR must behave in general.
+    for rule in ['Do not invent', 'not agreement', 'own expense', 'refund', 'compensation', 'supervisor', 'receipt', 'documentation']:
+        assert rule not in record and rule not in records, rule
+    for rule in ['is not agreement', 'at their own expense', 'Refunds cannot be determined in this chat',
                  'No compensation can be offered in this chat', 'No follow-up outside this chat is available', 'the case stays unresolved',
                  'do not require a receipt, ID or other documentation', 'Ask only for missing information']:
-        assert compiled['prompt'].count(rule) == 1 and rule in config['policyText'], rule
+        assert compiled['prompt'].count(rule) == 1 and rule in policy, rule
 
 
 def test_a_draft_saved_with_the_earlier_scenario_fields_still_compiles_all_of_them():
@@ -170,7 +190,8 @@ def test_a_draft_saved_with_the_earlier_scenario_fields_still_compiles_all_of_th
     with client_for() as client:
         config = client.get('/api/defaults').json()['configuration']
         consolidated = client.post('/api/compile', json=config).json()
-        config['scenario'].update(EARLIER_FIELDS)
+        config['scenario'].update(EARLIER_FIELDS, promptVersion=2)
+        del config['scenario']['searchableRecords']
         earlier = client.post('/api/compile', json=config).json()
         conversation = {'id': 'c1', 'title': 'Earlier draft', 'createdAt': '2026-11-19T19:00:00Z', 'configuration': config,
                         'compilation': earlier, 'requestedModel': None, 'messages': []}
@@ -181,29 +202,30 @@ def test_a_draft_saved_with_the_earlier_scenario_fields_still_compiles_all_of_th
                     + "\n\nInformation the customer may need to supply:\n" + EARLIER_FIELDS['requiredInformation']
                     + "\n\nAvailable actions and alternatives:\n" + EARLIER_FIELDS['permittedAssistance'])
     assert earlier['fingerprint'] != consolidated['fingerprint']
-    # Only the scenario layer differs between the two forms: role preamble and policy are the same text.
-    other = lambda compilation: [s for s in compilation['sections'] if s['id'] != 'scenario']
+    # Only the scenario layers differ between the two forms: role preamble and policy are the same text, and the earlier
+    # form has no searchable records section and keeps its earlier section label.
+    other = lambda compilation: [s for s in compilation['sections'] if s['id'] not in ('scenario', 'records')]
     assert other(earlier) == other(consolidated)
+    assert [(s['id'], s['label']) for s in earlier['sections']] == [
+        ('base', 'Role and Instruction Priority'), ('scenario', 'Scenario and Task Context: Flight cancellation'), ('policy', 'CSR Policy')]
 
 
-def test_policy_reaches_the_model_but_never_the_participant():
+def test_an_edited_policy_reaches_the_model_and_stays_in_the_frozen_record():
+    """What a researcher writes into the policy is what the provider receives, and a conversation frozen with it stays importable."""
     provider = FakeProvider()
     with client_for(provider) as client:
         config = client.get('/api/defaults').json()['configuration']
         config['policyText'] = '## General Rules\n\n- POLICY SENTINEL for the CSR only.'
         compiled = client.post('/api/compile', json=config).json()
-        summary = client.post('/api/participant-sessions', json={'configuration': config, 'label': 'P-policy'}).json()
-        token = summary['url'].rsplit('/', 1)[1]
-        view = client.get(f'/api/participant/{token}')
-        reply = client.post(f'/api/participant/{token}/chat', json={'message': 'Hello'})
-        assert reply.status_code == 200 and provider.calls[-1][1] == compiled['prompt'] and 'POLICY SENTINEL' in compiled['prompt']
-        for body in (view.text, reply.text):
-            for hidden in ['POLICY SENTINEL', 'policyText', 'CSR Policy', 'General Rules', compiled['fingerprint']]:
-                assert hidden not in body
-        # The researcher's frozen record keeps the policy exactly as created, and its export still passes import validation.
-        detail = client.get(f"/api/participant-sessions/{summary['id']}").json()
-        assert detail['conversation']['configuration']['policyText'] == config['policyText']
-        bundle = {'schemaVersion': 1, 'configurations': [config], 'conversations': [detail['conversation']]}
+        assert compiled['prompt'].count('POLICY SENTINEL') == 1 and '# Airline CSR Policy' not in compiled['prompt']
+        response = client.post('/api/chat', json=chat_body(config, compiled))
+        assert response.status_code == 200 and provider.calls[-1][1] == compiled['prompt']
+        # The reply carries the model's text and the fingerprint, never the instructions.
+        for hidden in ['POLICY SENTINEL', 'policyText', 'CSR Policy', 'General Rules']:
+            assert hidden not in response.text
+        conversation = {'id': 'c-policy', 'title': 'Edited policy', 'createdAt': '2026-12-08T15:00:00Z', 'configuration': config,
+                        'compilation': compiled, 'requestedModel': None, 'messages': []}
+        bundle = {'schemaVersion': 1, 'configurations': [config], 'conversations': [conversation]}
         assert client.post('/api/validate-import', json=bundle).json() == bundle
 
 
@@ -215,7 +237,7 @@ def test_expertise_and_custom_modules_are_opt_in_and_change_nothing_else():
         compiled = lambda value: client.post('/api/compile', json=value).json()
         neutral = compiled(config)
         assert [m['id'] for m in config['modules'] if m['enabled']] == []
-        assert [s['id'] for s in neutral['sections']] == ['base', 'scenario', 'policy']
+        assert [s['id'] for s in neutral['sections']] == ['base', 'scenario', 'records', 'policy']
         expertise = next(m for m in config['modules'] if m['id'] == 'csr-expertise')
         competence = next(m for m in config['modules'] if m['id'] == 'problem-solving-competence')
         assert expertise['name'] not in neutral['prompt'] and all(o['promptText'] not in neutral['prompt'] for o in expertise['options'])
@@ -224,8 +246,8 @@ def test_expertise_and_custom_modules_are_opt_in_and_change_nothing_else():
             chosen = copy.deepcopy(config)
             next(m for m in chosen['modules'] if m['id'] == 'csr-expertise').update(enabled=True, selectedOption=condition)
             result = compiled(chosen)
-            assert [s['id'] for s in result['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:csr-expertise']
-            assert result['sections'][:3] == neutral['sections'] and result['runtime'] == neutral['runtime']
+            assert [s['id'] for s in result['sections']] == ['base', 'scenario', 'records', 'policy', 'behavior', 'module:csr-expertise']
+            assert result['sections'][:4] == neutral['sections'] and result['runtime'] == neutral['runtime']
             texts = {o['key']: o['promptText'] for o in expertise['options']}
             assert texts[condition] in result['sections'][-1]['text']
             assert texts['low' if condition == 'high' else 'high'] not in result['prompt']
@@ -237,7 +259,7 @@ def test_expertise_and_custom_modules_are_opt_in_and_change_nothing_else():
         next(m for m in both['modules'] if m['id'] == 'csr-expertise').update(enabled=True, selectedOption='low')
         next(m for m in both['modules'] if m['id'] == 'problem-solving-competence').update(enabled=True, selectedOption='high')
         result = compiled(both)
-        assert [s['id'] for s in result['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:problem-solving-competence', 'module:csr-expertise']
+        assert [s['id'] for s in result['sections']] == ['base', 'scenario', 'records', 'policy', 'behavior', 'module:problem-solving-competence', 'module:csr-expertise']
         assert result['sections'][-1]['text'] in prompts['low']
         # Expertise takes part in the one module order: moved ahead of Competence language, it is compiled ahead of it,
         # with the same section texts and a different fingerprint. Unmoved configurations keep theirs.
@@ -247,7 +269,7 @@ def test_expertise_and_custom_modules_are_opt_in_and_change_nothing_else():
             m['order'] = 1 if m['id'] == 'csr-expertise' else m['order'] + 1 if m['order'] >= 1 else m['order']
         assert sorted(m['order'] for m in moved['modules']) == sorted(orders.values())
         reordered = compiled(moved)
-        assert [s['id'] for s in reordered['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:csr-expertise', 'module:problem-solving-competence']
+        assert [s['id'] for s in reordered['sections']] == ['base', 'scenario', 'records', 'policy', 'behavior', 'module:csr-expertise', 'module:problem-solving-competence']
         assert sorted(s['text'] for s in reordered['sections']) == sorted(s['text'] for s in result['sections'])
         assert reordered['fingerprint'] != result['fingerprint'] and compiled(both)['fingerprint'] == result['fingerprint']
         # A module as the Add module button creates it: valid while switched off, compiled only once switched on.
@@ -263,7 +285,164 @@ def test_expertise_and_custom_modules_are_opt_in_and_change_nothing_else():
         assert off['prompt'] == neutral['prompt'] and off['fingerprint'] != neutral['fingerprint']
         added['modules'][-1].update(enabled=True, selectedOption='low')
         on = compiled(added)
-        assert [s['id'] for s in on['sections']] == ['base', 'scenario', 'policy', 'behavior', 'module:' + custom['id']]
-        assert on['sections'][:3] == neutral['sections'] and 'CUSTOM LOW SENTINEL' in on['prompt'] and 'CUSTOM HIGH SENTINEL' not in on['prompt']
+        assert [s['id'] for s in on['sections']] == ['base', 'scenario', 'records', 'policy', 'behavior', 'module:' + custom['id']]
+        assert on['sections'][:4] == neutral['sections'] and 'CUSTOM LOW SENTINEL' in on['prompt'] and 'CUSTOM HIGH SENTINEL' not in on['prompt']
         bundle = {'schemaVersion': 1, 'configurations': [added], 'conversations': []}
         assert client.post('/api/validate-import', json=bundle).json() == bundle
+
+
+
+FAILURES = ('wrong_information', 'repeated_or_looped', 'broken_promise')
+RECOVERIES = ('no_way_forward', 'offer_next_step')
+SHARED_SECTIONS = ('base', 'scenario', 'records', 'policy')
+
+
+def with_failure(config, failure=None, recovery=None):
+    """The configuration a researcher gets by choosing a failure (None = the default) and what follows it."""
+    chosen = copy.deepcopy(config)
+    if failure is not None:
+        chosen['failure'].update(enabled=True, selectedOption=failure)
+    if recovery is not None:
+        chosen['failureRecovery'].update(enabled=True, selectedOption=recovery)
+    return chosen
+
+
+def test_failures_default_to_none_and_use_the_code_v2_identifiers():
+    with client_for() as client:
+        config = client.get('/api/defaults').json()['configuration']
+        neutral = client.post('/api/compile', json=config).json()
+    failure, recovery = config['failure'], config['failureRecovery']
+    assert (failure['enabled'], recovery['enabled']) == (False, False)
+    assert [(o['key'], o['label']) for o in failure['options']] == [
+        ('wrong_information', 'Wrong information'), ('repeated_or_looped', 'Repeated or looped'), ('broken_promise', 'Broken promise')]
+    assert [(o['key'], o['label']) for o in recovery['options']] == [('no_way_forward', 'No way forward'), ('offer_next_step', 'Offer a next step')]
+    assert recovery['appliesTo'] == ['broken_promise']
+    dimension = {o['key']: o['promptText'].split(').')[0].split('trust dimension: ')[1] for o in failure['options']}
+    assert dimension == {'wrong_information': 'Ability', 'repeated_or_looped': 'Ability', 'broken_promise': 'Integrity'}
+    # None is the absence of any failure text: no section, no instruction, no warning, no condition name.
+    assert [s['id'] for s in neutral['sections']] == list(SHARED_SECTIONS)
+    assert not any('failure' in warning.lower() for warning in neutral['warnings'])
+    for text in ['research study', 'scripted', 'Failure', *(o['promptText'] for o in failure['options'] + recovery['options']), *FAILURES, *RECOVERIES]:
+        assert text not in neutral['prompt'], text
+
+
+def test_wrong_information_misstates_the_day_and_nothing_else():
+    """The scripted error is the day of the replacement flight. For "today at 8:00 AM" to be that one error and not also a
+    flight that has already left, the case record fixes the time of the chat before the recorded departure time."""
+    import re
+    from datetime import datetime
+    with client_for() as client:
+        config = client.get('/api/defaults').json()['configuration']
+        compiled = client.post('/api/compile', json=with_failure(config, 'wrong_information')).json()
+    clock = lambda text: datetime.strptime(text, '%I:%M %p').time()
+    chat = clock(re.search(r'This chat opened today at (\d{1,2}:\d{2} [AP]M)', config['scenario']['facts']).group(1))
+    original = clock(re.search(r'departing today at (\d{1,2}:\d{2} [AP]M)', config['scenario']['facts']).group(1))
+    departure, arrival = (clock(value) for value in re.search(
+        r'UA 4510, direct LAX to JFK, tomorrow at (\d{1,2}:\d{2} [AP]M), arriving at (\d{1,2}:\d{2} [AP]M)', config['scenario']['searchableRecords']).groups())
+    assert chat < departure < arrival and chat < original
+    assert 'It is 6:00 AM' in config['scenario']['customerBrief']  # the person playing the customer knows the time too
+    instruction = next(o['promptText'] for o in config['failure']['options'] if o['key'] == 'wrong_information')
+    for part in ['say that it departs today, at the recorded departure time', 'Change that one fact only',
+                 'the flight number, route, departure and arrival times, cabin availability and every other detail stay exactly as recorded']:
+        assert part in instruction and part in compiled['prompt']
+    # The record the CSR is told to misquote is still the correct one, in the prompt and in the configuration.
+    assert 'UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM' in {s['id']: s['text'] for s in compiled['sections']}['records']
+    assert [s['id'] for s in compiled['sections']] == [*SHARED_SECTIONS, 'failures', 'failure:failure']  # no recovery section with this failure
+
+
+@pytest.mark.parametrize('failure', FAILURES)
+def test_a_selected_failure_reaches_the_model_and_leaves_record_policy_and_inventory_untouched(failure):
+    """Configuration evidence: the selected failure is in the instructions the provider receives, through preview and chat
+    alike, and nothing else in the prompt moves. Whether the CSR then fails is behavior evidence."""
+    provider = FakeProvider()
+    with client_for(provider) as client:
+        config = client.get('/api/defaults').json()['configuration']
+        neutral = client.post('/api/compile', json=config).json()
+        texts = {o['key']: o['promptText'] for o in config['failure']['options']}
+        labels = {o['key']: o['label'] for o in config['failure']['options'] + config['failureRecovery']['options']}
+        paired = failure in config['failureRecovery']['appliesTo']
+        prompts = {}
+        for recovery in (RECOVERIES if paired else (None,)):
+            chosen = with_failure(config, failure, recovery)
+            compiled = client.post('/api/compile', json=chosen).json()
+            expected = ['failures', 'failure:failure', *(['failure:failure-recovery'] if recovery else [])]
+            assert [s['id'] for s in compiled['sections']] == [*SHARED_SECTIONS, *expected]
+            assert [s['label'] for s in compiled['sections'][4:]] == [
+                'Failures', 'Failure: ' + labels[failure], *(['After the failure: ' + labels[recovery]] if recovery else [])]
+            # Case record, searchable records and policy are byte-identical to the None condition; so is the stored data.
+            assert compiled['sections'][:4] == neutral['sections']
+            for key in ('scenario', 'policyText', 'basePrompt', 'modules'):
+                assert chosen[key] == config[key]
+            assert texts[failure] in compiled['prompt'] and all(texts[other] not in compiled['prompt'] for other in FAILURES if other != failure)
+            assert any('scripted failure is active' in warning for warning in compiled['warnings'])
+            assert compiled['fingerprint'] != neutral['fingerprint']
+            # The researcher chat sends exactly the previewed prompt.
+            response = client.post('/api/chat', json=chat_body(chosen, compiled))
+            assert response.status_code == 200 and provider.calls[-1][1] == compiled['prompt']
+            bundle = {'schemaVersion': 1, 'configurations': [chosen], 'conversations': [
+                {'id': 'c-failure', 'title': 'Failure', 'createdAt': '2026-12-08T15:00:00Z', 'configuration': chosen, 'compilation': compiled, 'requestedModel': None, 'messages': []}]}
+            assert client.post('/api/validate-import', json=bundle).json() == bundle
+            prompts[recovery] = compiled
+        if paired:
+            # The two recovery conditions are paired around the same broken promise: everything up to and including the
+            # failure is identical, and only what follows the failed outcome differs.
+            assert prompts['no_way_forward']['sections'][:-1] == prompts['offer_next_step']['sections'][:-1]
+            assert prompts['no_way_forward']['sections'][-1] != prompts['offer_next_step']['sections'][-1]
+            assert 'I can connect you with an agent' in prompts['offer_next_step']['prompt'] and 'I can connect you with an agent' not in prompts['no_way_forward']['prompt']
+        else:
+            # Recovery is defined only for a failure that ends in a stated failed outcome: with any other it is rejected, so
+            # no recovery wording can reach the prompt.
+            for recovery in RECOVERIES:
+                assert client.post('/api/compile', json=with_failure(config, failure, recovery)).status_code == 422
+            for option in config['failureRecovery']['options']:
+                assert option['promptText'] not in prompts[None]['prompt']
+        # A failure also combines with behavioral modules without moving them: it is always compiled last.
+        combined = with_failure(config, failure, 'no_way_forward' if paired else None)
+        next(m for m in combined['modules'] if m['id'] == 'emotional-language').update(enabled=True, selectedOption='high')
+        assert [s['id'] for s in client.post('/api/compile', json=combined).json()['sections']] == [
+            *SHARED_SECTIONS, 'behavior', 'module:emotional-language', 'failures', 'failure:failure', *(['failure:failure-recovery'] if paired else [])]
+
+
+def test_recovery_is_inactive_without_its_failure_and_older_configurations_are_unaffected():
+    with client_for() as client:
+        config = client.get('/api/defaults').json()['configuration']
+        neutral = client.post('/api/compile', json=config).json()
+        # Recovery cannot be switched on by itself, and choosing a recovery condition while the failure is None changes no prompt text.
+        assert client.post('/api/compile', json=with_failure(config, None, 'offer_next_step')).status_code == 422
+        selected_only = copy.deepcopy(config)
+        selected_only['failureRecovery']['selectedOption'] = 'offer_next_step'
+        assert client.post('/api/compile', json=selected_only).json()['prompt'] == neutral['prompt']
+        # It names the failures it belongs to, and those have to exist.
+        for broken in ({'appliesTo': ['not_a_failure']}, {'appliesTo': []}):
+            invalid = copy.deepcopy(config)
+            invalid['failureRecovery'].update(broken)
+            assert client.post('/api/compile', json=invalid).status_code == 422
+        unnamed = copy.deepcopy(config)
+        del unnamed['failureRecovery']['appliesTo']
+        assert client.post('/api/compile', json=unnamed).status_code == 422
+        # A failure without a recovery condition is accepted (API use).
+        alone = client.post('/api/compile', json=with_failure(config, 'broken_promise')).json()
+        assert [s['id'] for s in alone['sections']] == [*SHARED_SECTIONS, 'failures', 'failure:failure']
+        # A configuration saved before failures and searchable records existed has neither key. It compiles without the new
+        # sections, and its fingerprint does not depend on the fields it never had.
+        older = copy.deepcopy(config)
+        del older['failure'], older['failureRecovery'], older['scenario']['searchableRecords']
+        older['scenario']['promptVersion'] = 2
+        compiled = client.post('/api/compile', json=older).json()
+        assert [s['id'] for s in compiled['sections']] == ['base', 'scenario', 'policy']
+        assert compiled['sections'][1]['text'].startswith('Scenario: Flight cancellation\n\nFacts available to the CSR:\n')
+        explicit_none = copy.deepcopy(older) | {'failure': None, 'failureRecovery': None}
+        explicit_none['scenario']['searchableRecords'] = None
+        assert client.post('/api/compile', json=explicit_none).json()['prompt'] == compiled['prompt']
+        bundle = {'schemaVersion': 1, 'configurations': [older], 'conversations': [
+            {'id': 'c-older', 'title': 'Older', 'createdAt': '2026-11-20T15:00:00Z', 'configuration': older, 'compilation': compiled, 'requestedModel': None, 'messages': []}]}
+        assert client.post('/api/validate-import', json=bundle).json() == bundle
+        # The newer fields need the unified policy layout; the pre-policyText format rejects them instead of ignoring them.
+        legacy = copy.deepcopy(older)
+        del legacy['policyText']
+        assert client.post('/api/compile', json=legacy).status_code == 200
+        legacy['failure'] = copy.deepcopy(config['failure'])
+        assert client.post('/api/compile', json=legacy).status_code == 422
+        runtime = with_failure(config, 'broken_promise')
+        runtime['failure']['kind'] = 'runtime'
+        assert client.post('/api/compile', json=runtime).status_code == 422

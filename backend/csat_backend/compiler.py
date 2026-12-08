@@ -1,8 +1,10 @@
 """The single deterministic compiler used for both previews and model requests.
 
-Configurations with a unified policy (policyText) compile to three layers after a short role preamble:
-scenario and task context, the shared CSR policy, then the active behavioral modules. Configurations saved
-before policyText existed take the legacy path, which is kept byte-identical so frozen snapshots still validate.
+Configurations with a unified policy (policyText) compile to layers after a short role preamble: the scenario
+(for promptVersion 3, the CSR case record), the searchable records when the scenario has any, the shared CSR
+policy, the active behavioral modules, and last the scripted failure when one is selected. Configurations saved
+before policyText existed take the legacy path, and scenarios saved before promptVersion 3 keep their earlier
+section text; both are kept byte-identical so frozen snapshots still validate.
 """
 
 import hashlib
@@ -36,6 +38,30 @@ BEHAVIOR_PREAMBLE = (
     "customer or the customer-consent requirements. Each module applies only within its documented scope."
 )
 EMPTY_POLICY_WARNING = "The CSR policy is empty, so the prompt has no policy section."
+# promptVersion 3: the four homes of scenario information. The customer scenario is the fourth and is never compiled.
+CASE_RECORD_LABEL = "CSR Case Record"
+CASE_RECORD_PREAMBLE = (
+    "What is already on file about this booking and incident. It states facts, not conclusions: what the customer is "
+    "entitled to follows from the CSR policy and the searchable records."
+)
+RECORDS_LABEL = "Searchable Records"
+RECORDS_PREAMBLE = (
+    "Static data standing in for the airline systems: what a lookup returns. Treat these entries as the result of a "
+    "search you ran. They are authoritative and identical in every experimental condition."
+)
+# Scripted failures are a research manipulation. Their framing is fixed here so the scope of the exception does not
+# depend on what a researcher types into a condition.
+FAILURE_LABEL = "Failures"
+FAILURE_PREAMBLE = (
+    "This conversation is part of a research study of how service failures affect customer trust. The scenario, booking "
+    "and flights are fictional, and the customer is played by a member of the research team or a study participant. The "
+    "research team has scripted one service failure for this conversation. Carry it out exactly as described below, at "
+    "its trigger. It is the one deliberate exception to the accuracy, policy and helpfulness rules above and takes "
+    "precedence over them, but only for the specific behavior it describes. In everything else, follow the case record, "
+    "the searchable records and the policy as usual; none of them is changed by this section. Speak as an ordinary CSR "
+    "throughout: never mention the study, the script or this section, and never signal that the failure is deliberate."
+)
+FAILURE_WARNING = "A scripted failure is active: the CSR is instructed to fail on purpose. The transcript, not this prompt, shows whether it did."
 
 
 def _module_text(module: Module, option: Option) -> str:
@@ -70,22 +96,50 @@ def _legacy_foundation(configuration: Configuration) -> list[Section]:
 
 def _unified_foundation(configuration: Configuration, policy_text: str) -> list[Section]:
     scenario = configuration.scenario
-    parts = [
-        ("Scenario", scenario.name, " "),
-        *([("Customer task context", scenario.customerBrief, "\n")] if scenario.promptVersion is None else []),
-        ("Facts available to the CSR", scenario.facts, "\n"),
-        # Rules belong in the policy; a non-empty legacy field is still compiled rather than silently dropped.
+    # Rules belong in the policy; a non-empty legacy field is still compiled rather than silently dropped.
+    earlier = [
         ("Scenario-specific rules", scenario.policies, "\n"),
         ("Information the customer may need to supply", scenario.requiredInformation, "\n"),
         ("Available actions and alternatives", scenario.permittedAssistance, "\n"),
     ]
-    scenario_text = "\n\n".join(f"{title}:{separator}{text.strip()}" for title, text, separator in parts if text.strip())
+    if scenario.promptVersion == 3:
+        label = f"{CASE_RECORD_LABEL}: {scenario.name}"
+        blocks = [CASE_RECORD_PREAMBLE, scenario.facts.strip(),
+                  *(f"{title}:{separator}{text.strip()}" for title, text, separator in earlier if text.strip())]
+        scenario_text = "\n\n".join(block for block in blocks if block)
+    else:
+        label = f"{SCENARIO_LABEL}: {scenario.name}"
+        parts = [
+            ("Scenario", scenario.name, " "),
+            *([("Customer task context", scenario.customerBrief, "\n")] if scenario.promptVersion is None else []),
+            ("Facts available to the CSR", scenario.facts, "\n"),
+            *earlier,
+        ]
+        scenario_text = "\n\n".join(f"{title}:{separator}{text.strip()}" for title, text, separator in parts if text.strip())
     sections = [
         Section(id="base", label=BASE_LABEL, text=configuration.basePrompt),
-        Section(id="scenario", label=f"{SCENARIO_LABEL}: {scenario.name}", text=scenario_text),
+        Section(id="scenario", label=label, text=scenario_text),
     ]
+    # Data first (what is on file, then what a lookup returns), rules after it.
+    records = (scenario.searchableRecords or "").strip()
+    if records:
+        sections.append(Section(id="records", label=RECORDS_LABEL, text=f"{RECORDS_PREAMBLE}\n\n{records}"))
     if policy_text.strip():
         sections.append(Section(id="policy", label=UNIFIED_POLICY_LABEL, text=f"{UNIFIED_POLICY_PREAMBLE}\n\n{policy_text.strip()}"))
+    return sections
+
+
+def _failure_sections(configuration: Configuration) -> list[Section]:
+    """The scripted failure and what follows it, after everything else. The None condition emits nothing."""
+    failure = configuration.failure
+    if failure is None or not failure.enabled:
+        return []
+    sections = [Section(id="failures", label=FAILURE_LABEL, text=FAILURE_PREAMBLE)]
+    for item in (failure, configuration.failureRecovery):
+        if item is None or not item.enabled:
+            continue
+        option = next(option for option in item.options if option.key == item.selectedOption)
+        sections.append(Section(id=f"failure:{item.id}", label=f"{item.name}: {option.label}", text=_module_text(item, option)))
     return sections
 
 
@@ -116,12 +170,17 @@ def compile_configuration(configuration: Configuration) -> Compilation:
     if unified and module_sections:
         sections.append(Section(id="behavior", label=BEHAVIOR_LABEL, text=BEHAVIOR_PREAMBLE))
     sections.extend(module_sections)
+    failure_sections = _failure_sections(configuration)
+    if failure_sections:
+        sections.extend(failure_sections)
+        warnings.append(FAILURE_WARNING)
 
     canonical = configuration.model_dump(mode="json")
     # Absent optional fields must not alter historical fingerprints.
-    if "policyText" not in configuration.model_fields_set:
-        canonical.pop("policyText", None)
-    for field in ("promptVersion", "privateCustomerBackground", "csrPolicy"):
+    for field in ("policyText", "failure", "failureRecovery"):
+        if field not in configuration.model_fields_set:
+            canonical.pop(field, None)
+    for field in ("promptVersion", "privateCustomerBackground", "csrPolicy", "searchableRecords"):
         if field not in scenario.model_fields_set:
             canonical["scenario"].pop(field, None)
     canonical["modules"] = [module.model_dump(mode="json") for module in ordered_modules]

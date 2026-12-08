@@ -2,12 +2,17 @@ export interface Source { title:string; authors?:string|null; year?:number|null;
 export interface Evidence { sources:Source[]; originalDefinition:string; originalMeasurement:string; adaptation:string; limitations:string; examplesAuthorCreated:boolean; localVerification:'pending'|'verified'|'not-applicable'; behavioralValidation:'not-validated'|'pilot-reviewed' }
 export interface Option { key:string; label:string; promptText?:string|null; runtime?:{targetDelayMs:number}|null }
 export interface Module { id:string; name:string; definition:string; scope:string; exclusions:string; applicability:string; kind:'prompt'|'runtime'; enabled:boolean; order:number; options:Option[]; selectedOption:string; revision:number; evidence:Evidence }
+/** What the CSR does after a scripted failure. appliesTo names the failure conditions (option keys) it is defined for; with any other failure it stays switched off. */
+export interface FailureRecovery extends Module { appliesTo:string[] }
 export interface PolicyEntry { id:string; title:string; text:string }
 /** Earlier topic-by-topic policy layer. Still read from saved configurations and snapshots; new drafts use Configuration.policyText. */
 export interface CsrPolicy { version:1; enabled:boolean; entries:PolicyEntry[] }
-export interface Scenario { promptVersion?:2|null; privateCustomerBackground?:string|null; csrPolicy?:CsrPolicy|null; id:string; name:string; customerBrief:string; facts:string; policies:string; requiredInformation:string; permittedAssistance:string; researcherChecklist:string }
+/** promptVersion 3 is the four-section layout: facts is the CSR case record and searchableRecords is what a lookup returns. */
+export interface Scenario { promptVersion?:2|3|null; privateCustomerBackground?:string|null; csrPolicy?:CsrPolicy|null; searchableRecords?:string|null; id:string; name:string; customerBrief:string; facts:string; policies:string; requiredInformation:string; permittedAssistance:string; researcherChecklist:string }
 /** policyText is the unified CSR policy: one Markdown document shared by every experimental condition. Absent only in configurations saved before it existed. */
-export interface Configuration { schemaVersion:1; id:string; name:string; revision:number; basePrompt:string; policyText?:string|null; scenario:Scenario; modules:Module[] }
+export interface Configuration { schemaVersion:1; id:string; name:string; revision:number; basePrompt:string; policyText?:string|null; scenario:Scenario; modules:Module[];
+ /** The scripted service failure and what the CSR does after it, in the module format. Switched off is the None condition; option keys are the Code V2 identifiers. Absent in configurations saved before they existed. */
+ failure?:Module|null; failureRecovery?:FailureRecovery|null }
 export interface Compilation { prompt:string; sections:{id:string;label:string;text:string}[]; runtime:{targetDelayMs:number}; fingerprint:string; warnings:string[] }
 export interface Timing { targetDelayMs:number; modelLatencyMs:number; actualVisibleLatencyMs:number; submittedAt:string; displayedAt:string; visibilityAtSubmit:string; visibilityAtDisplay:string; backgrounded:boolean }
 export interface ChatMessage { id:string; role:'user'|'assistant'; content:string; status:'complete'|'failed'|'cancelled'|'pending'; requestId?:string; actualModel?:string|null; error?:string; timing?:Timing }

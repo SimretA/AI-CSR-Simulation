@@ -54,7 +54,7 @@ try {
  const stackScroll = page.locator('.stack-scroll');
  const firstChild = stackScroll.locator(':scope > *').first();
  await expect(firstChild).toHaveClass(/scenario-overview/);
- await expect(stackScroll.locator(':scope > *').nth(1)).toHaveClass(/policy-editor/);
+ await expect(stackScroll.locator(':scope > *').nth(3)).toHaveClass(/policy-editor/); // after the customer scenario, the case record and the searchable records
  const names = async () => page.locator('.module-list .module-card').evaluateAll(cards => cards.map(c => c.getAttribute('aria-label')));
  expect(await names()).toEqual(['Self-reference', 'Competence language', 'Emotional language', 'Small talk', 'Response speed', 'CSR expertise / experience']);
  await expect(page.getByRole('button', { name: 'Move Self-reference up' })).toBeDisabled();
@@ -65,7 +65,7 @@ try {
  expect(await names()).toEqual(['Self-reference', 'Emotional language', 'Competence language', 'Small talk', 'Response speed', 'CSR expertise / experience']);
  const headings = async () => page.locator('[data-testid=compiled-prompt] h3').evaluateAll(hs => hs.map(h => h.textContent.replace(/^\d+/, '')));
  await page.getByRole('button', { name: 'View Prompt', exact: true }).click();
- await expect.poll(headings).toEqual(['Role and Instruction Priority', 'Scenario and Task Context: Flight cancellation', 'CSR Policy', 'Behavioral Instructions', 'Behavioral Module: Emotional language', 'Behavioral Module: Competence language']);
+ await expect.poll(headings).toEqual(['Role and Instruction Priority', 'CSR Case Record: Flight cancellation', 'Searchable Records', 'CSR Policy', 'Behavioral Instructions', 'Behavioral Module: Emotional language', 'Behavioral Module: Competence language']);
  const fullPrompt = await page.locator('[data-testid=compiled-prompt]').innerText();
  expect(fullPrompt.indexOf('Module: Emotional language')).toBeLessThan(fullPrompt.indexOf('Module: Competence language'));
  await page.screenshot({ path: path.join(output, 'reordered-prompt.png') });

@@ -2,9 +2,9 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { StackPanel } from './StackPanel';
-import { createModule, hiddenSettings, policyStatus, reorderModules, reviseConfiguration, standardize, unifyPolicy } from './configuration';
+import { activeConditions, conditionLabel, createModule, hiddenSettings, policyStatus, reorderModules, reviseConfiguration, standardize, unifyPolicy } from './configuration';
 import { configuration } from './test/fixtures';
-import type { Configuration, Module } from './types';
+import type { Configuration, FailureRecovery, Module } from './types';
 
 function named(order:number,name:string,patch:Partial<Module>={}):Module { return {...createModule(order),id:name.toLowerCase().replace(/\s+/g,'-'),name,...patch}; }
 function Harness({initial,defaults=initial,onStandardize}:{initial:Configuration;defaults?:Configuration;onStandardize?:()=>void}) {
@@ -20,14 +20,15 @@ describe('prompt module reordering', () => {
   render(<Harness initial={draft}/>);
   return draft;
  };
- it('shows three areas in order, each with its question, ending with the Add module button',()=>{
+ it('shows the areas in prompt order, each with its question, with Add module closing the behavioral modules',()=>{
   setup();
   const follows=(first:Element,second:Element)=>Boolean(first.compareDocumentPosition(second)&Node.DOCUMENT_POSITION_FOLLOWING);
   const scenario=document.querySelector('.scenario-overview')!;const policy=document.querySelector('.policy-editor')!;
   const firstCard=screen.getAllByRole('article')[0];
   expect([follows(scenario,policy),follows(policy,firstCard)]).toEqual([true,true]);
-  expect(screen.getAllByRole('heading',{level:3}).map(heading=>heading.textContent)).toEqual(['1Scenario','2CSR Policy','3Behavioral Modules']);
-  expect([...document.querySelectorAll('.layer-heading > span')].map(node=>node.textContent)).toEqual(['What happened?','What rules must the agent follow?','How does the agent communicate?']);
+  expect(screen.getAllByRole('heading',{level:3}).map(heading=>heading.textContent)).toEqual(['1Customer Scenario','2CSR Case Record','3Searchable Records','4CSR Policy','5Behavioral Modules']);
+  expect([...document.querySelectorAll('.layer-heading > span')].map(node=>node.textContent)).toEqual(['What does the customer want?','What is already on file?','What can the agent look up?','What rules must the agent follow?','How does the agent communicate?']);
+  // The defaults of this fixture define no failures, so the behavioral modules are the last area here; the Failures area has its own tests below.
   expect(document.querySelector('.stack-scroll')!.lastElementChild).toBe(firstCard.closest('.stack-layer'));
   // The one extra entry point is Add module, last in the behavioral modules. No advanced area, base prompt editor or built-in offers.
   expect(firstCard.closest('.stack-layer')!.lastElementChild).toBe(screen.getByRole('button',{name:'Add module'}));
@@ -125,9 +126,9 @@ describe('CSR policy: one shared Markdown document',()=>{
  it('lists CSR expertise as an ordinary module card and reorders it with the others',()=>{
   const initial=defaults();
   render(<Harness initial={initial}/>);
-  // No fourth area: the three headings, and the expertise card inside the behavioral module list at its prompt position.
-  expect(screen.getAllByRole('heading',{level:3}).map(heading=>heading.textContent)).toEqual(['1Scenario','2CSR Policy','3Behavioral Modules']);
-  expect(document.querySelectorAll('.stack-layer')).toHaveLength(3);
+  // No area of its own: the expertise card is inside the behavioral module list at its prompt position.
+  expect(screen.getAllByRole('heading',{level:3}).map(heading=>heading.textContent)).toEqual(['1Customer Scenario','2CSR Case Record','3Searchable Records','4CSR Policy','5Behavioral Modules']);
+  expect(document.querySelectorAll('.stack-layer')).toHaveLength(5);
   expect(visibleOrder()).toEqual(['Emotional language','CSR expertise','Small talk']);
   const card=screen.getByRole('article',{name:'CSR expertise'});const layer=card.closest('.stack-layer') as HTMLElement;
   expect(card.parentElement).toBe(document.querySelector('.module-list'));
@@ -218,34 +219,154 @@ describe('custom modules',()=>{
   expect(screen.queryByRole('button',{name:/Remove/})).not.toBeInTheDocument(); // built-in modules cannot be removed
  });
 });
-describe('scenario: name, customer task and case record',()=>{
- const consolidated=():Configuration=>({...configuration(),scenario:{...configuration().scenario,promptVersion:2,privateCustomerBackground:'Private stakes',policies:'',requiredInformation:'',permittedAssistance:''}});
- const area=()=>document.querySelector('.scenario-overview') as HTMLElement;
+describe('scenario: customer scenario, case record and searchable records',()=>{
+ const consolidated=():Configuration=>({...configuration(),scenario:{...configuration().scenario,promptVersion:3,privateCustomerBackground:'Private stakes',searchableRecords:'Flight 12 has seats.',policies:'',requiredInformation:'',permittedAssistance:''}});
+ const areas=()=>[...document.querySelectorAll('.scenario-overview')] as HTMLElement[];
+ const FIELDS=['Scenario name','Customer task','Preferences and private constraints','Case record (Markdown)','Searchable records (Markdown)'];
  // A field's hint is part of its label, so labels are matched by their leading text.
- const field=(label:string)=>within(area()).getByLabelText(label,{exact:false});
- it('shows exactly three fields, with no disclosure and no researcher-only field',()=>{
+ const field=(label:string)=>within(areas().find(area=>within(area).queryByLabelText(label,{exact:false}))!).getByLabelText(label,{exact:false});
+ it('gives the customer scenario, the case record and the searchable records an area each, with no disclosure and no resolution criteria',()=>{
   render(<Harness initial={consolidated()}/>);
-  expect([...area().querySelectorAll('label>span')].map(label=>label.textContent)).toEqual(['Scenario name','Customer task','Case record (Markdown)']);
-  expect(['Scenario name','Customer task','Case record (Markdown)'].map(label=>(field(label) as HTMLInputElement).value)).toEqual(['Fictional test','Need help','Only guidance is available.']);
-  expect(area().querySelectorAll('input,textarea')).toHaveLength(3);
-  expect(area().querySelector('details')).toBeNull();
-  for(const removed of ['Private customer background','Resolution criteria','Scenario-specific rules','Information the customer may need to supply','Available actions and alternatives'])expect(screen.queryByLabelText(removed,{exact:false})).not.toBeInTheDocument();
-  expect(document.querySelector('.stack-panel')).not.toHaveTextContent('Private stakes');expect(document.querySelector('.stack-panel')).not.toHaveTextContent('No false claims');
+  expect(areas().map(area=>[area.querySelector('h3')!.textContent,[...area.querySelectorAll('label>span')].map(label=>label.textContent)])).toEqual([
+   ['1Customer Scenario',['Scenario name','Customer task','Preferences and private constraints']],['2CSR Case Record',['Case record (Markdown)']],['3Searchable Records',['Searchable records (Markdown)']]]);
+  expect(FIELDS.map(label=>(field(label) as HTMLInputElement).value)).toEqual(['Fictional test','Need help','Private stakes','Only guidance is available.','Flight 12 has seats.']);
+  expect(areas().flatMap(area=>[...area.querySelectorAll('input,textarea')])).toHaveLength(5);
+  expect(areas().some(area=>area.querySelector('details'))).toBe(false);
+  for(const removed of ['Resolution criteria','Scenario-specific rules','Information the customer may need to supply','Available actions and alternatives'])expect(screen.queryByLabelText(removed,{exact:false})).not.toBeInTheDocument();
+  expect(document.querySelector('.stack-panel')).not.toHaveTextContent('No false claims');
+  // Each field says who receives it: the customer scenario never reaches the CSR, the two records are sent as written.
   expect(field('Customer task').closest('label')).toHaveTextContent('Shown to the customer, not to the CSR.');
+  expect(field('Preferences and private constraints').closest('label')).toHaveTextContent('Shown only to the customer. The CSR learns it when the customer says it.');
+  expect(field('Case record (Markdown)').closest('label')).toHaveTextContent('Sent to the CSR as written.');
+  expect(field('Searchable records (Markdown)').closest('label')).toHaveTextContent('Static data standing in for airline systems. Sent to the CSR as written.');
   expect(screen.queryByRole('status',{name:'Settings not shown on this screen'})).not.toBeInTheDocument();
  });
- it('edits the three fields and carries the private background and resolution criteria through unchanged',()=>{
+ it('edits each field by itself and carries the resolution criteria through unchanged',()=>{
   const initial=consolidated();
   render(<Harness initial={initial}/>);
-  const edits:[string,keyof Configuration['scenario'],string][]=[['Scenario name','name','Lost parcel'],['Customer task','customerBrief','You are the customer.'],['Case record (Markdown)','facts','## Order\n\n- Parcel 42 is delayed.']];
-  for(const [label,,value] of edits)fireEvent.change(field(label),{target:{value}});
+  const edits:[string,keyof Configuration['scenario'],string][]=[['Scenario name','name','Lost parcel'],['Customer task','customerBrief','You are the customer.'],['Preferences and private constraints','privateCustomerBackground','Must have it by Friday.'],
+   ['Case record (Markdown)','facts','## Order\n\n- Parcel 42 is delayed.'],['Searchable records (Markdown)','searchableRecords','## Depot\n\n- Parcel 42 is in the depot.']];
+  for(const [label,key,value] of edits) {
+   const before=state().scenario;
+   fireEvent.change(field(label),{target:{value}});
+   expect(state().scenario).toEqual({...before,[key]:value});
+  }
   expect(state().scenario).toEqual({...initial.scenario,...Object.fromEntries(edits.map(([,key,value])=>[key,value]))});
-  expect(state().scenario).toMatchObject({privateCustomerBackground:'Private stakes',researcherChecklist:'No false claims',promptVersion:2});
+  expect(state().scenario).toMatchObject({researcherChecklist:'No false claims',promptVersion:3});
   expect({...state(),scenario:null,revision:0}).toEqual({...initial,scenario:null,revision:0});
+ });
+ it('leaves an earlier-format scenario as it is and says where its flight options are',()=>{
+  const earlier:Configuration={...configuration(),scenario:{...configuration().scenario,promptVersion:2,policies:'',requiredInformation:'',permittedAssistance:''}};
+  render(<Harness initial={earlier}/>);
+  expect((field('Searchable records (Markdown)') as HTMLTextAreaElement).value).toBe('');
+  expect(field('Searchable records (Markdown)').closest('label')).toHaveTextContent('This earlier-format scenario keeps its flight options in the case record; Menu > Load updated defaults brings in the four-section scenario.');
+  expect(state()).toEqual(earlier); // opening the draft adds no field to it
+  expect('searchableRecords' in state().scenario).toBe(false);
  });
  it('says when an earlier-format scenario also sends the customer task to the CSR',()=>{
   render(<Harness initial={configuration()}/>); // no promptVersion
   expect(field('Customer task').closest('label')).toHaveTextContent('This earlier-format scenario also sends it to the CSR.');
+ });
+});
+describe('failures: one scripted failure, None by default, and a recovery comparison paired with Broken promise',()=>{
+ const option=(key:string,label:string)=>({key,label,promptText:'Instruction for '+label});
+ const failure=():Module=>({...named(0,'Failure'),selectedOption:'wrong_information',options:[option('wrong_information','Wrong information'),option('repeated_or_looped','Repeated or looped'),option('broken_promise','Broken promise')]});
+ const recovery=():FailureRecovery=>({...named(1,'After the failure'),id:'failure-recovery',selectedOption:'no_way_forward',appliesTo:['broken_promise'],options:[option('no_way_forward','No way forward'),option('offer_next_step','Offer a next step')]});
+ const standard=():Configuration=>({...configuration(),scenario:{...configuration().scenario,policies:'',requiredInformation:'',permittedAssistance:''},modules:[named(0,'Emotional language',{enabled:true})],failure:failure(),failureRecovery:recovery()});
+ const area=()=>screen.getByRole('heading',{level:3,name:/Failures/}).closest('.stack-layer') as HTMLElement;
+ const choice=(name:string)=>within(area()).getByLabelText('Condition for '+name) as HTMLSelectElement;
+ const entries=(select:HTMLSelectElement)=>[...select.options].map(entry=>[entry.value,entry.textContent]);
+ const unavailable=()=>{expect(choice('After the failure')).toBeDisabled();expect(entries(choice('After the failure'))).toEqual([['','Only with Broken promise']]);};
+ it('is the last area, defaults to None and offers the three failures under their Code V2 identifiers',()=>{
+  render(<Harness initial={standard()}/>);
+  expect(screen.getAllByRole('heading',{level:3}).map(heading=>heading.textContent)).toEqual(['1Customer Scenario','2CSR Case Record','3Searchable Records','4CSR Policy','5Behavioral Modules','6Failures']);
+  expect(document.querySelector('.stack-scroll')!.lastElementChild).toBe(area());
+  expect(area().querySelector('.layer-heading > span')).toHaveTextContent('What goes wrong, and what follows?');
+  expect(entries(choice('Failure'))).toEqual([['','None'],['wrong_information','Wrong information'],['repeated_or_looped','Repeated or looped'],['broken_promise','Broken promise']]);
+  expect(choice('Failure').value).toBe('');
+  // None: what follows a failure is visible, switched off, and says which failure it belongs to. Neither card has a switch or a position.
+  expect(within(area()).getAllByRole('article').map(card=>card.getAttribute('aria-label'))).toEqual(['Failure','After the failure']);
+  unavailable();
+  expect(area()).toHaveTextContent('After the failure is the recovery comparison for Broken promise: the same failed outcome, with or without one way forward. It is switched off for None and for every other failure.');
+  expect(within(area()).queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(within(area()).queryByRole('button',{name:/Move|Remove|Add/})).not.toBeInTheDocument();
+  // The behavioral modules keep their list, their count and Add module as their last element.
+  expect(screen.getByRole('button',{name:'Add module'}).closest('.stack-layer')).not.toBe(area());
+  expect(document.querySelector('.count-badge')).toHaveTextContent('1 enabled');
+  expect(state()).toEqual(standard());
+  expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High']);
+ });
+ it('enables what follows the failure only while Broken promise is selected, and keeps the two recovery variants on that one failure',()=>{
+  render(<Harness initial={standard()}/>);
+  // The two Ability failures: the failure is on, the recovery comparison stays off and cannot be chosen.
+  for(const ability of ['wrong_information','repeated_or_looped']) {
+   fireEvent.change(choice('Failure'),{target:{value:ability}});
+   expect(state().failure).toMatchObject({enabled:true,selectedOption:ability});
+   expect(state().failureRecovery).toMatchObject({enabled:false});
+   unavailable();
+   expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High','Failure: '+(ability==='wrong_information'?'Wrong information':'Repeated or looped')]);
+  }
+  // Broken promise: the comparison is switched on with it and offers its two variants.
+  fireEvent.change(choice('Failure'),{target:{value:'broken_promise'}});
+  expect(state().failure).toMatchObject({enabled:true,selectedOption:'broken_promise'});
+  expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'no_way_forward'});
+  expect(choice('After the failure')).toBeEnabled();
+  expect(entries(choice('After the failure'))).toEqual([['no_way_forward','No way forward'],['offer_next_step','Offer a next step']]);
+  expect(within(area()).queryByRole('checkbox')).not.toBeInTheDocument();
+  const promise=JSON.stringify(state().failure);
+  fireEvent.change(choice('After the failure'),{target:{value:'offer_next_step'}});
+  expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'offer_next_step',appliesTo:['broken_promise']});
+  expect(JSON.stringify(state().failure)).toBe(promise); // the same broken promise under both variants
+  expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High','Failure: Broken promise','After the failure: Offer a next step']);
+  // The selection changes nothing else in the draft: scenario, policy and modules are as they were.
+  expect({...state(),failure:null,failureRecovery:null,revision:0}).toEqual({...standard(),failure:null,failureRecovery:null,revision:0});
+  // Leaving Broken promise switches the comparison off and keeps its variant for the next time; instructions stay editable like a module's.
+  fireEvent.change(choice('Failure'),{target:{value:'wrong_information'}});
+  expect(state().failureRecovery).toMatchObject({enabled:false,selectedOption:'offer_next_step'});
+  unavailable();
+  const card=within(area()).getByRole('article',{name:'Failure'});
+  fireEvent.click(within(card).getByText('Instructions'));
+  expect(within(card).getAllByLabelText('Prompt').map(node=>(node as HTMLTextAreaElement).value)).toEqual(['Instruction for Wrong information','Instruction for Repeated or looped','Instruction for Broken promise']);
+  fireEvent.change(within(card).getAllByLabelText('Prompt')[0],{target:{value:'Say the flight leaves today.'}});
+  expect(state().failure!.options[0]).toEqual({key:'wrong_information',label:'Wrong information',promptText:'Say the flight leaves today.'});
+  expect(state().failureRecovery).toMatchObject({enabled:false});
+  fireEvent.change(choice('Failure'),{target:{value:'broken_promise'}});
+  expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'offer_next_step'});
+  fireEvent.change(choice('Failure'),{target:{value:''}});
+  expect(state().failure).toMatchObject({enabled:false,selectedOption:'broken_promise'});
+  expect(state().failureRecovery).toMatchObject({enabled:false,selectedOption:'offer_next_step'});
+  unavailable();
+  expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High']);
+ });
+ it('offers the standard failures to a draft saved before they existed and writes them into it only when one is chosen',()=>{
+  const older:Configuration={...configuration(),modules:[]};
+  render(<Harness initial={older} defaults={standard()}/>);
+  expect(choice('Failure').value).toBe('');
+  unavailable();
+  expect(state()).toEqual(older);
+  fireEvent.change(choice('Failure'),{target:{value:'repeated_or_looped'}});
+  expect(state().failure).toMatchObject({id:'failure',enabled:true,selectedOption:'repeated_or_looped'});
+  expect(state().failureRecovery).toMatchObject({id:'failure-recovery',enabled:false,appliesTo:['broken_promise']});
+  fireEvent.change(choice('Failure'),{target:{value:'broken_promise'}});
+  expect(state().failureRecovery).toMatchObject({id:'failure-recovery',enabled:true,selectedOption:'no_way_forward'});
+ });
+ it('names an active failure setting whose fixed part differs from the standard one and restores it only on request',()=>{
+  const edited:Configuration={...standard(),failure:{...failure(),enabled:true,selectedOption:'broken_promise',definition:'Edited elsewhere'},failureRecovery:{...recovery(),enabled:true}};
+  expect(hiddenSettings(edited,standard())).toEqual(['"Failure" has a name, definition or set of conditions that differs from the standard one.']);
+  expect(hiddenSettings({...edited,failure:{...edited.failure!,enabled:false},failureRecovery:recovery()},standard())).toEqual([]);
+  // Which failures the recovery comparison belongs to is not editable on the card either, so a different list is named too.
+  const widened:Configuration={...standard(),failure:{...failure(),enabled:true,selectedOption:'broken_promise'},failureRecovery:{...recovery(),enabled:true,appliesTo:['broken_promise','wrong_information']}};
+  expect(hiddenSettings(widened,standard())).toEqual(['"After the failure" has a name, definition or set of conditions that differs from the standard one.']);
+  expect(standardize(widened,standard()).failureRecovery).toMatchObject({appliesTo:['broken_promise'],enabled:true});
+  // An edited instruction is on the card, so it is neither named nor reset.
+  const reworded:Configuration={...edited,failure:{...edited.failure!,options:edited.failure!.options.map(item=>({...item,promptText:'Reworded '+item.key}))}};
+  const restored=standardize(reworded,standard());
+  expect(restored.failure).toMatchObject({definition:failure().definition,enabled:true,selectedOption:'broken_promise'});
+  expect(restored.failure!.options.map(item=>item.promptText)).toEqual(['Reworded wrong_information','Reworded repeated_or_looped','Reworded broken_promise']);
+  expect(restored.failureRecovery).toEqual(edited.failureRecovery);
+  expect(hiddenSettings(restored,standard())).toEqual([]);
+  // A draft without failure settings gets none from Use standard settings: absent stays the None condition.
+  expect('failure' in standardize({...configuration(),modules:[]},standard())).toBe(false);
  });
 });
 describe('settings that have no control on the screen',()=>{
