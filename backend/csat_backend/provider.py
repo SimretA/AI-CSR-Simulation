@@ -44,8 +44,9 @@ class ProviderTimeout(Exception):
 
 
 class ModelProvider(Protocol):
+    # directive is passed only when a turn needs one, so providers that do not accept it keep working otherwise.
     async def generate(
-        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str
+        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str, directive: str | None = None
     ) -> ProviderResult: ...
 
 
@@ -54,9 +55,12 @@ class OpenAIResponsesAdapter:
         self.settings = settings
 
     async def generate(
-        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str
+        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str, directive: str | None = None
     ) -> ProviderResult:
         inputs = [{"role": item.role, "content": item.content} for item in history]
+        if directive:
+            # Placed next to the latest customer message; a rule at the end of the long instructions was ignored.
+            inputs.append({"role": "developer", "content": directive})
         inputs.append({"role": "user", "content": message})
         try:
             async with AsyncOpenAI(

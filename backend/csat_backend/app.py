@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from .compiler import compile_configuration
+from .compiler import compile_configuration, turn_directive
 from .limits import ChatBudget
 from .models import (ChatMessage, ChatRequest, ChatResponse, Compilation, Configuration, Conversation, Defaults, ExportBundle, Health,
                      HistoryMessage, LoginRequest, ParticipantChatRequest, ParticipantChatResponse, ParticipantMessage,
@@ -178,7 +178,8 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         if len(message) > MAX_MESSAGE_CHARACTERS or any(len(item.content) > MAX_MESSAGE_CHARACTERS for item in history):
             raise HTTPException(status_code=413, detail="A message is too long. Shorten it or start a new conversation.")
 
-    async def generate(*, client_key: str, requested_model: str | None, instructions: str, history: list[HistoryMessage], message: str):
+    async def generate(*, client_key: str, requested_model: str | None, instructions: str, history: list[HistoryMessage], message: str,
+                       directive: str | None = None):
         """Admit against the budget, call the provider once, and translate failures into sanitized errors."""
         current = app.state.settings
         if not current.configured:
@@ -190,7 +191,8 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         budget.acquire(client_key)
         started = perf_counter()
         try:
-            result = await asyncio.wait_for(adapter.generate(model=requested_model, instructions=instructions, history=history, message=message),
+            extra = {"directive": directive} if directive else {}
+            result = await asyncio.wait_for(adapter.generate(model=requested_model, instructions=instructions, history=history, message=message, **extra),
                                             timeout=current.timeout_seconds)
             if not isinstance(result.text, str) or not result.text.strip():
                 raise ValueError("Empty provider response.")
@@ -211,7 +213,8 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         if request.fingerprint != compilation.fingerprint:
             raise HTTPException(status_code=409, detail="The configuration fingerprint does not match this snapshot. Start a new conversation.")
         result, latency = await generate(client_key=f"researcher:{request.sessionId}", requested_model=request.requestedModel,
-                                         instructions=compilation.prompt, history=request.history, message=request.message)
+                                         instructions=compilation.prompt, history=request.history, message=request.message,
+                                         directive=turn_directive(request.configuration, request.history))
         return ChatResponse(text=result.text, actualModel=result.actual_model, fingerprint=compilation.fingerprint,
                             modelLatencyMs=latency, sessionId=request.sessionId, requestId=request.requestId)
 

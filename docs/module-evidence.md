@@ -92,6 +92,12 @@ Each mechanism has its own **no, weak, and strong** communication levels. Generi
 
 Existing browser-local drafts and conversations retain their evidence snapshots. Use Menu > Load updated defaults to adopt the current definitions. All modules start disabled; no source establishes causal independence among these controls. No live model or generated-behavior validation was performed for this sync.
 
+## Ability failure (added 2026-12-08)
+
+Mayer, Davis and Schoorman (1995) define ability as the skills, competencies, and characteristics that let a party have influence in a specific domain. That citation is recorded as supplied and not re-checked against a PDF for this entry. The chat behaviors are the team's mapping from the formative codebook, not a manipulation in that paper: wrong_information (a false statement), misunderstood (a reply to a different request), unable_to_act (cannot do what was needed because of missing access, authority, or a system limit), repeated_or_looped (the customer must repeat themselves or hears the same reply), and slow_or_long_wait (a long wait for a resolution). policy_barrier is not a condition: the current coded subset does not include that code. Integrity failures (broken_promise, deflected_or_transferred), benevolence behaviors (offered_refund, provided_workaround), and empathy stay out of this module.
+
+The module is disabled by default. All commits each coded failure across the conversation. Each other condition commits only that code. Because the base prompt and the policy layer require accuracy, an enabled module appends a final override: the named failures take precedence, and every unnamed behavior stays accurate. slow_or_long_wait is a stated wait in the dialogue. The response-speed timer is unchanged. No generated-behavior validation was performed.
+
 ## CSR expertise / experience (exploratory, added 2026-11-11)
 
 No literature source has been reviewed for this module. It is a team-authored exploratory construct raised at the November 2026 research meeting: how an experienced and an inexperienced CSR differ in working a case (completeness per turn, anticipation, application of policy, number of steps), with facts, policies, options and consent requirements held constant. It is disabled by default, marked not validated, and deliberately distinct from Competence language. Operational definitions, the small live exploration, confounds and limitations are documented in the research team's local evaluation notes, which are not part of this repository.
