@@ -1,4 +1,4 @@
-# Scenario: Airline itinerary canceled by mistake
+# Scenario: Airline itinerary canceled
 
 Derived from the 16 r/unitedairlines posts in `annotated_data_39.csv`. The airline, people, and policies are fictional. The scenario is structured to match the simulator's scenario fields (`customerBrief`, `facts`, `policies`, `privateCustomerBackground`) so it can be pasted in directly. It is separate from the simulator's built-in flight cancellation scenario: here the flights still operate, and the problem was caused by the airline's own support assistant.
 

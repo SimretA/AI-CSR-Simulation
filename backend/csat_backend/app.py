@@ -16,9 +16,11 @@ from .compiler import compile_configuration, turn_directive
 from .limits import ChatBudget
 from .models import (ChatMessage, ChatRequest, ChatResponse, Compilation, Configuration, Conversation, Defaults, ExportBundle, Health,
                      HistoryMessage, LoginRequest, ParticipantChatRequest, ParticipantChatResponse, ParticipantMessage,
-                     ParticipantSessionCreate, ParticipantSessionDetail, ParticipantSessionSummary, ParticipantView, SessionInfo)
+                     ParticipantSessionCreate, ParticipantSessionDetail, ParticipantSessionSummary, ParticipantView, Scenario,
+                     SessionInfo)
 from .participants import ParticipantSession, ParticipantStore
 from .provider import ModelProvider, OpenAIResponsesAdapter, ProviderTimeout
+from .scenarios import load_scenarios
 from .security import (RESEARCHER, LoginThrottle, clear_session_cookie, current_role, password_matches,
                        require_researcher, set_session_cookie, sign_session)
 from .settings import BACKEND_ROOT, Settings, load_settings
@@ -154,13 +156,6 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         current = app.state.settings
         return Health(configured=current.configured, apiKeyPresent=bool(current.api_key.strip()), requestedModel=current.model or None)
 
-    @app.get("/api/defaults", response_model=Defaults, response_model_exclude_unset=True, dependencies=[researcher])
-    async def defaults():
-        try:
-            path = BACKEND_ROOT.parent / "shared" / "defaults.json"
-            return Defaults.model_validate_json(path.read_text(encoding="utf-8-sig"))
-        except (OSError, ValidationError, ValueError):
-            raise HTTPException(status_code=500, detail="Default configuration could not be loaded.") from None
 
     @app.post("/api/compile", response_model=Compilation, dependencies=[researcher])
     async def compile_preview(configuration: Configuration):
@@ -225,11 +220,36 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
                 raise HTTPException(status_code=422, detail="An imported conversation has an inconsistent compiled snapshot. Export it again from a supported version.")
         return bundle
 
+
+
+
+
+#####################API ENDPOINTS V2####################################################
+    @app.get("/api/defaults", response_model=Defaults, response_model_exclude_unset=True, dependencies=[researcher])
+    async def defaults():
+        try:
+            path = BACKEND_ROOT.parent / "shared" / "defaults.json"
+            return Defaults.model_validate_json(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValidationError, ValueError):
+            raise HTTPException(status_code=500, detail="Default configuration could not be loaded.") from None
+
+    @app.get("/api/scenarios", response_model=list[Scenario], response_model_exclude_unset=True, dependencies=[researcher])
+    async def scenarios():
+        try:
+            return load_scenarios()
+        except (OSError, ValidationError, ValueError):
+            raise HTTPException(status_code=500, detail="Scenarios could not be loaded.") from None
+
+###########################################################
+
+
+
     frontend_dist = BACKEND_ROOT.parent / "frontend" / "dist"
     if frontend_dist.is_dir():
         app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
 
     return app
+
 
 
 app = create_app()

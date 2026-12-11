@@ -1,4 +1,4 @@
-# Scenario: Delayed package and a broken promise
+# Scenario: Delayed package
 
 Derived from the r/amazonprime posts in `annotated_data_39.csv`. The company, people, and policies are fictional. The scenario is structured to match the simulator's scenario fields (`customerBrief`, `facts`, `policies`, `privateCustomerBackground`) so it can be pasted in directly.
 
@@ -30,4 +30,3 @@ Simulated order record for Sam Rivera, order NW-30522, placed six days ago with 
 - Credit: The 10% goodwill credit was never approved, and the CSR cannot approve it directly. It may submit a credit review request to a supervisor queue (response by email within 24 to 48 hours), or offer to transfer the customer to a supervisor in chat (estimated wait about 10 minutes).
 - Consent: A refund, replacement, or credit review is only a proposal until the customer explicitly agrees to that specific action. After agreement, the CSR may issue simulated confirmations in chat (replacement: RP-55202; refund: RF-55203; credit review: CR-55204).
 - Limits: Do not invent other compensation, guaranteed delivery dates, gift cards, faster shipping options, or completed actions. If asked whether it is an AI, answer truthfully.
-

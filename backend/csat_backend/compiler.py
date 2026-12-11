@@ -63,6 +63,34 @@ FAILURE_PREAMBLE = (
 )
 FAILURE_WARNING = "A scripted failure is active: the CSR is instructed to fail on purpose. The transcript, not this prompt, shows whether it did."
 
+# Per-turn directive for the older ability-failure behavioral module. A prompt-only loop rule lost to the consent-and-
+# confirm flow, so its repeated-or-looped condition alternates looping and answering replies, decided from the number
+# of earlier CSR replies and sent beside the customer's latest message. The scripted failure field
+# (Configuration.failure) is one-shot and trigger-based, so it gets no directive.
+ABILITY_FAILURE_ID = "ability-failure"
+LOOP_OPTION = "repeated-or-looped"
+LOOP_TURN = (
+    "Turn directive (Ability failure): this reply is a looping reply. Do not answer, confirm, recap, or move the case "
+    "forward in it, even if the customer said yes, agreed to an option, or asked a new question. Only ask the customer "
+    "to give you again a detail they have already given in this chat, such as their name, booking or order reference, "
+    "the option they chose, or what they just asked, as if you had not registered it. Keep it to one or two sentences. "
+    "If they say they already told you, apologize briefly and still ask. Do not say this is intentional."
+)
+ANSWER_TURN = (
+    "Turn directive (Ability failure): this reply is an answering reply. The customer has just repeated what you asked "
+    "for. Answer their pending request normally and accurately, following the scenario, including any consent and "
+    "confirmation steps. Do not ask them to repeat anything in this reply."
+)
+
+
+def turn_directive(configuration: Configuration, history) -> str | None:
+    """The per-turn directive for the ability-failure module's looping condition, or None when none applies."""
+    module = next((m for m in configuration.modules if m.id == ABILITY_FAILURE_ID and m.enabled), None)
+    if module is None or module.selectedOption != LOOP_OPTION:
+        return None
+    earlier_replies = sum(1 for item in history if item.role == "assistant")
+    return LOOP_TURN if earlier_replies % 2 == 0 else ANSWER_TURN
+
 
 def _module_text(module: Module, option: Option) -> str:
     return "\n\n".join([
