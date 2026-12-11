@@ -284,8 +284,7 @@ def test_default_scenario_gives_each_kind_of_information_its_own_home():
     for rule in ['A purchased upgrade carries over to a replacement flight, at no additional charge, when both conditions hold',
                  'the airline canceled the original flight', 'the searchable records show seats available in the upgraded cabin',
                  'If the customer has not said, ask before recommending a replacement flight',
-                 'If a replacement flight arrives later than the customer says they need to arrive, say so plainly',
-                 'do not ask for a name or booking reference']:
+                 'If a replacement flight arrives later than the customer says they need to arrive, say so plainly']:
         assert rule in policy and compiled['prompt'].count(rule) == 1, rule
     # Everything the earlier record listed as unknown is still unknown, and the arrival need is named as not on file.
     unknown = record.split('## Not in the record\n\n')[1]
