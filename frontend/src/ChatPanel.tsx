@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Conversation, Health, Timing, Scenario } from "./types";
+import type { Conversation, Health, Scenario } from "./types";
 import { unresolvedTurn } from "./chat";
 import { activeConditions, policyStatus } from "./configuration";
 import { Notice } from "./fields";
@@ -20,7 +20,6 @@ interface Props {
   onRefresh: () => void;
   onObserve?: () => void;
 }
-const seconds = (ms: number) => (ms / 1000).toFixed(2) + " s";
 export function ChatPanel({
   scenario,
   hiddenInSnapshot = [],
