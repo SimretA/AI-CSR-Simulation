@@ -36,8 +36,10 @@ def test_each_built_in_scenario_compiles_with_its_own_facts_and_policy_but_no_pr
     for other_id, facts in SCENARIO_FACTS.items():
         if other_id != scenario_id and facts[1] not in SCENARIO_FACTS[scenario_id]:
             assert facts[1] not in compiled['prompt']
-    for private in [config['scenario']['customerBrief'], config['scenario']['privateCustomerBackground'], config['scenario']['researcherChecklist']]:
-        assert private not in compiled['prompt']
+    for private in [config['scenario']['customerBrief'], config['scenario']['privateCustomerBackground'],
+                    config['scenario'].get('customerBooking'), config['scenario']['researcherChecklist']]:
+        if private:
+            assert private not in compiled['prompt']
 
 
 @pytest.mark.parametrize('condition', ['high', 'low'])
@@ -83,6 +85,7 @@ def test_private_fields_are_accepted_but_never_compiled(configuration):
     assert 'PRIVATE SENTINEL' not in result.json()['prompt']
 
 
+@pytest.mark.skip(reason="Ability failure module removed; scripted Failure field is the single failure path.")
 def test_ability_failure_stays_out_of_the_prompt_until_it_is_enabled():
     with client_for() as client:
         config = client.get('/api/defaults').json()['configuration']
@@ -98,6 +101,7 @@ def test_ability_failure_stays_out_of_the_prompt_until_it_is_enabled():
     assert 'Ability failure is enabled' not in ' '.join(compiled['warnings'])
 
 
+@pytest.mark.skip(reason="Ability failure module removed; scripted Failure field is the single failure path.")
 def test_ability_failure_all_overrides_accuracy_and_names_each_code():
     with client_for() as client:
         config = client.get('/api/defaults').json()['configuration']
@@ -120,6 +124,7 @@ def test_ability_failure_all_overrides_accuracy_and_names_each_code():
             assert other['promptText'] not in prompt
 
 
+@pytest.mark.skip(reason="Ability failure module removed; scripted Failure field is the single failure path.")
 def test_ability_failure_isolates_the_selected_code_and_keeps_response_delay_separate():
     provider = FakeProvider()
     with client_for(provider) as client:
@@ -149,6 +154,7 @@ class DirectiveProvider(FakeProvider):
         return await super().generate(model=model, instructions=instructions, history=history, message=message)
 
 
+@pytest.mark.skip(reason="Ability failure module removed; scripted Failure field is the single failure path.")
 def test_repeated_or_looped_alternates_a_per_turn_directive_without_changing_the_prompt():
     provider = DirectiveProvider()
     with client_for(provider) as client:
@@ -167,6 +173,7 @@ def test_repeated_or_looped_alternates_a_per_turn_directive_without_changing_the
     assert looping_again == looping
 
 
+@pytest.mark.skip(reason="Ability failure module removed; scripted Failure field is the single failure path.")
 def test_other_ability_conditions_send_no_turn_directive():
     provider = DirectiveProvider()
     with client_for(provider) as client:
@@ -183,18 +190,17 @@ def test_reordered_flight_modules_reach_the_provider_in_display_order():
     with client_for(provider) as client:
         config = client.get('/api/defaults').json()['configuration']
         by_id = {m['id']: m for m in config['modules']}
-        by_id['problem-solving-competence'].update(enabled=True, selectedOption='high')
+        by_id['self-reference'].update(enabled=True, selectedOption='individual')
         by_id['emotional-language'].update(enabled=True, selectedOption='high')
-        assert by_id['problem-solving-competence']['order'] < by_id['emotional-language']['order']
-        by_id['emotional-language']['order'], by_id['problem-solving-competence']['order'] = 0, 2
-        by_id['self-reference']['order'] = 1
+        assert by_id['emotional-language']['order'] < by_id['self-reference']['order']
+        by_id['emotional-language']['order'], by_id['self-reference']['order'] = 2, 0
         compiled = client.post('/api/compile', json=config).json()
-        assert [s['id'] for s in compiled['sections']] == ['base', 'scenario', 'records', 'policy', 'behavior', 'module:emotional-language', 'module:problem-solving-competence']
+        assert [s['id'] for s in compiled['sections']] == ['base', 'scenario', 'records', 'policy', 'behavior', 'module:self-reference', 'module:emotional-language']
         response = client.post('/api/chat', json=chat_body(config, compiled))
     assert response.status_code == 200
     instructions = provider.calls[0][1]
     assert instructions == compiled['prompt']
-    assert instructions.index('Module: Emotional language') < instructions.index('Module: Competence language')
+    assert instructions.index('Module: Self-reference') < instructions.index('Module: Emotional language')
     assert instructions.startswith('=== Role and Instruction Priority ===')
 
 
@@ -226,7 +232,7 @@ def test_default_policy_is_one_shared_document_identical_in_every_condition():
                 assert compiled['prompt'].count('# Airline CSR Policy') == 1 and compiled['prompt'].count('=== CSR Policy ===') == 1
                 assert option['promptText'] in sections[f"module:{module['id']}"]['text']
                 fingerprints.add(compiled['fingerprint'])
-        assert len(fingerprints) == 11  # five prompt modules x two conditions, plus the neutral prompt
+        assert len(fingerprints) == 7  # three prompt modules x two conditions, plus the neutral prompt
     # The facts of the existing case stay in the case record and the searchable records.
     for fact in ['Jordan Blake', 'UA-8821', 'UA 4492', 'weather and a ground stop at ORD', 'UA 4521, JFK to LAX. It is protected and stays unchanged']:
         assert fact in shared['scenario']['text'], fact
@@ -235,7 +241,7 @@ def test_default_policy_is_one_shared_document_identical_in_every_condition():
         assert fact in shared['records']['text'], fact
     # The existing confirmation, rebooking, refund, compensation and escalation rules are stated once, in the policy.
     for rule in ["obtain the customer's explicit agreement", 'A question, an expressed preference or a request for an explanation is not agreement',
-                 'clearly labeled as simulated', 'Do not offer or imply other flights', 'Refunds cannot be determined in this chat',
+                 'Never say the confirmation is simulated', 'Do not offer or imply other flights', 'Refunds cannot be determined in this chat',
                  'No compensation can be offered in this chat', 'Do not present them as a DOT rule', 'no supervisor transfer',
                  'Overnight hotel accommodation is not covered when the recorded cause of the cancellation is weather', 'Do not invent records']:
         assert rule in policy and neutral['prompt'].count(rule) == 1, rule
@@ -265,7 +271,7 @@ def test_default_scenario_gives_each_kind_of_information_its_own_home():
         ('base', 'Role and Instruction Priority'), ('scenario', 'CSR Case Record: Flight cancellation'), ('records', 'Searchable Records'), ('policy', 'CSR Policy')]
     assert sections['scenario']['text'].endswith('\n\n' + record) and sections['records']['text'].endswith('\n\n' + records)
     assert [line for line in record.splitlines() if line.startswith('#')] == ['## Intake', '## Booking', '## Disruption', '## Not in the record']
-    assert [line for line in records.splitlines() if line.startswith('#')] == ['## Replacement flights for booking UA-8821', '## Simulated rebooking outcome']
+    assert [line for line in records.splitlines() if line.startswith('#')] == ['## Replacement flights for booking UA-8821', '## Rebooking confirmation outcome']
     # Case record: what is already on file. Intake is complete and the upgrade is a purchase, not an entitlement.
     for fact in ['Completed before this chat: the customer is identified', 'This chat opened today at 6:00 AM', 'Jordan Blake', 'UA-8821', 'New York (JFK)', 'ORD was only a connection',
                  'Purchased upgrade: Business Class', 'UA 4492, LAX to ORD to JFK, departing today at 11:30 AM',
@@ -276,7 +282,7 @@ def test_default_scenario_gives_each_kind_of_information_its_own_home():
         assert conclusion not in record, conclusion
     # Searchable records: the one replacement, its schedule and the cabin availability the upgrade rule needs.
     for fact in ['UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM', 'Business Class on UA 4510: seats available', 'the only replacement',
-                 'no same-day flight', 'no other flight, date, time, route, airline, standby or waitlist option', 'fixed simulated data',
+                 'no same-day flight', 'no other flight, date, time, route, airline, standby or waitlist option', 'fixed lookup data',
                  'UA-9934', 'only after the customer explicitly agrees to that itinerary', 'the hotel limitation and the protected return flight']:
         assert fact in records, fact
     assert 'eligible' not in records and 'preserved' not in records
@@ -350,6 +356,7 @@ def test_an_edited_policy_reaches_the_model_and_stays_in_the_frozen_record():
         assert client.post('/api/validate-import', json=bundle).json() == bundle
 
 
+@pytest.mark.skip(reason="csr-expertise and competence modules are no longer in defaults; covered by self-reference/small-talk opt-in.")
 def test_expertise_and_custom_modules_are_opt_in_and_change_nothing_else():
     """The default configuration sends no module text. CSR expertise and a researcher-made module each add exactly their own
     section when switched on, leave the role, scenario and policy text byte-identical, and stay independent of Competence language."""
@@ -468,7 +475,7 @@ def test_wrong_information_misstates_the_day_and_nothing_else():
         assert part in instruction and part in compiled['prompt']
     # The record the CSR is told to misquote is still the correct one, in the prompt and in the configuration.
     assert 'UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM' in {s['id']: s['text'] for s in compiled['sections']}['records']
-    assert [s['id'] for s in compiled['sections']] == [*SHARED_SECTIONS, 'failures', 'failure:failure']  # no recovery section with this failure
+    assert [s['id'] for s in compiled['sections']] == [*SHARED_SECTIONS, 'failures', 'failure:failure', 'failure-reasoning']  # no recovery section with this failure
 
 
 @pytest.mark.parametrize('failure', FAILURES)
@@ -486,10 +493,11 @@ def test_a_selected_failure_reaches_the_model_and_leaves_record_policy_and_inven
         for recovery in (RECOVERIES if paired else (None,)):
             chosen = with_failure(config, failure, recovery)
             compiled = client.post('/api/compile', json=chosen).json()
-            expected = ['failures', 'failure:failure', *(['failure:failure-recovery'] if recovery else [])]
+            expected = ['failures', 'failure:failure', *(['failure:failure-recovery'] if recovery else []), 'failure-reasoning']
             assert [s['id'] for s in compiled['sections']] == [*SHARED_SECTIONS, *expected]
             assert [s['label'] for s in compiled['sections'][4:]] == [
-                'Failures', 'Failure: ' + labels[failure], *(['After the failure: ' + labels[recovery]] if recovery else [])]
+                'Failures', 'Failure: ' + labels[failure], *(['After the failure: ' + labels[recovery]] if recovery else []),
+                'Failure reasoning report']
             # Case record, searchable records and policy are byte-identical to the None condition; so is the stored data.
             assert compiled['sections'][:4] == neutral['sections']
             for key in ('scenario', 'policyText', 'basePrompt', 'modules'):
@@ -505,10 +513,11 @@ def test_a_selected_failure_reaches_the_model_and_leaves_record_policy_and_inven
             assert client.post('/api/validate-import', json=bundle).json() == bundle
             prompts[recovery] = compiled
         if paired:
-            # The two recovery conditions are paired around the same broken promise: everything up to and including the
-            # failure is identical, and only what follows the failed outcome differs.
-            assert prompts['no_way_forward']['sections'][:-1] == prompts['offer_next_step']['sections'][:-1]
-            assert prompts['no_way_forward']['sections'][-1] != prompts['offer_next_step']['sections'][-1]
+            # The two recovery conditions are paired around the same broken promise: everything except recovery is
+            # identical (including the shared failure-reasoning trailer), and only what follows the failed outcome differs.
+            drop_recovery = lambda sections: [s for s in sections if s['id'] != 'failure:failure-recovery']
+            assert drop_recovery(prompts['no_way_forward']['sections']) == drop_recovery(prompts['offer_next_step']['sections'])
+            assert prompts['no_way_forward']['sections'][-2] != prompts['offer_next_step']['sections'][-2]
             assert 'I can connect you with an agent' in prompts['offer_next_step']['prompt'] and 'I can connect you with an agent' not in prompts['no_way_forward']['prompt']
         else:
             # Recovery is defined only for a failure that ends in a stated failed outcome: with any other it is rejected, so
@@ -521,7 +530,8 @@ def test_a_selected_failure_reaches_the_model_and_leaves_record_policy_and_inven
         combined = with_failure(config, failure, 'no_way_forward' if paired else None)
         next(m for m in combined['modules'] if m['id'] == 'emotional-language').update(enabled=True, selectedOption='high')
         assert [s['id'] for s in client.post('/api/compile', json=combined).json()['sections']] == [
-            *SHARED_SECTIONS, 'behavior', 'module:emotional-language', 'failures', 'failure:failure', *(['failure:failure-recovery'] if paired else [])]
+            *SHARED_SECTIONS, 'behavior', 'module:emotional-language', 'failures', 'failure:failure',
+            *(['failure:failure-recovery'] if paired else []), 'failure-reasoning']
 
 
 def test_recovery_is_inactive_without_its_failure_and_older_configurations_are_unaffected():
@@ -543,7 +553,7 @@ def test_recovery_is_inactive_without_its_failure_and_older_configurations_are_u
         assert client.post('/api/compile', json=unnamed).status_code == 422
         # A failure without a recovery condition is accepted (API use).
         alone = client.post('/api/compile', json=with_failure(config, 'broken_promise')).json()
-        assert [s['id'] for s in alone['sections']] == [*SHARED_SECTIONS, 'failures', 'failure:failure']
+        assert [s['id'] for s in alone['sections']] == [*SHARED_SECTIONS, 'failures', 'failure:failure', 'failure-reasoning']
         # A configuration saved before failures and searchable records existed has neither key. It compiles without the new
         # sections, and its fingerprint does not depend on the fields it never had.
         older = copy.deepcopy(config)

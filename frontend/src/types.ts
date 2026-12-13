@@ -8,7 +8,7 @@ export interface PolicyEntry { id:string; title:string; text:string }
 /** Earlier topic-by-topic policy layer. Still read from saved configurations and snapshots; new drafts use Configuration.policyText. */
 export interface CsrPolicy { version:1; enabled:boolean; entries:PolicyEntry[] }
 /** promptVersion 3 is the four-section layout: facts is the CSR case record and searchableRecords is what a lookup returns. */
-export interface Scenario { promptVersion?:2|3|null; privateCustomerBackground?:string|null; csrPolicy?:CsrPolicy|null; searchableRecords?:string|null; id:string; name:string; customerBrief:string; facts:string; policies:string; requiredInformation:string; permittedAssistance:string; researcherChecklist:string }
+export interface Scenario { promptVersion?:2|3|null; privateCustomerBackground?:string|null; customerBooking?:string|null; csrPolicy?:CsrPolicy|null; searchableRecords?:string|null; id:string; name:string; customerBrief:string; facts:string; policies:string; requiredInformation:string; permittedAssistance:string; researcherChecklist:string }
 /** policyText is the unified CSR policy: one Markdown document shared by every experimental condition. Absent only in configurations saved before it existed. */
 export interface Configuration { schemaVersion:1; id:string; name:string; revision:number; basePrompt:string; policyText?:string|null; scenario:Scenario; modules:Module[];
  /** The scripted service failure and what the CSR does after it, in the module format. Switched off is the None condition; option keys are the Code V2 identifiers. Absent in configurations saved before they existed. */
@@ -26,7 +26,7 @@ export interface ChatResponse { text:string; actualModel:string|null; fingerprin
 export interface SessionInfo { authRequired:boolean; role:'researcher'|null }
 export interface ParticipantMessage { id:string; role:'user'|'assistant'; content:string; createdAt:string; actualModel?:string|null; modelLatencyMs?:number|null }
 export type ParticipantStatus='unused'|'active'|'complete'|'expired'|'revoked';
-export interface ParticipantView { status:ParticipantStatus; scenarioName:string; customerBrief:string; privateCustomerBackground:string|null; targetDelayMs:number; remainingMessages:number; messages:ParticipantMessage[] }
+export interface ParticipantView { status:ParticipantStatus; scenarioName:string; customerBrief:string; privateCustomerBackground:string|null; customerBooking?:string|null; targetDelayMs:number; remainingMessages:number; messages:ParticipantMessage[] }
 export interface ParticipantChatResponse { reply:ParticipantMessage; remainingMessages:number }
 export interface ParticipantSessionSummary { id:string; label:string; url:string; createdAt:string; expiresAt:string; status:ParticipantStatus; customerTurns:number; maxMessages:number; requestedModel:string|null; fingerprint:string; conditions:string[] }
 export interface ParticipantSessionDetail extends ParticipantSessionSummary { conversation:Conversation }

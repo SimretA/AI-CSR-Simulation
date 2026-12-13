@@ -113,6 +113,8 @@ class Scenario(StrictModel):
     # CSR case record (facts) with the searchable records as a section of their own.
     promptVersion: Literal[2, 3] | None = None
     privateCustomerBackground: Text | None = None
+    # Participant-facing booking/order summary (times, seats, refs). Never compiled into the CSR prompt.
+    customerBooking: Text | None = None
     csrPolicy: CsrPolicy | None = None
     # Static data standing in for airline systems: what a lookup would return. Absent in scenarios saved before it existed.
     searchableRecords: Text | None = None
@@ -212,6 +214,12 @@ class ChatRequest(StrictModel):
     fingerprint: Annotated[str, StringConstraints(max_length=100)]
 
 
+class FailureReasoning(StrictModel):
+    """Which part of the CSR reply performed the scripted failure this turn, when reported."""
+    invoked: bool
+    excerpt: str | None = None
+
+
 class ChatResponse(StrictModel):
     text: str
     actualModel: str | None
@@ -219,6 +227,8 @@ class ChatResponse(StrictModel):
     modelLatencyMs: Annotated[float, Field(ge=0)]
     sessionId: str
     requestId: str
+    # Present when a scripted failure is armed and the model returned a parseable reasoning trailer.
+    failureReasoning: FailureReasoning | None = None
 
 
 class Health(StrictModel):
@@ -350,6 +360,7 @@ class ParticipantView(StrictModel):
     scenarioName: NonBlank
     customerBrief: Text
     privateCustomerBackground: Text | None
+    customerBooking: Text | None = None
     targetDelayMs: Delay
     remainingMessages: Annotated[int, Field(ge=0)]
     messages: list[ParticipantMessage]

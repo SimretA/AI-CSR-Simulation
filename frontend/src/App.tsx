@@ -19,10 +19,17 @@ export default function App() {
     afterFailure: string | null;
   }>({ failure: "repeated_or_looped", afterFailure: null });
   const [policyText, setPolicyText] = useState<string | null>(null);
+  const [participantId, setParticipantId] = useState("");
+  // module id → selected option key, or null when that module is off
+  const [moduleSelections, setModuleSelections] = useState<
+    Record<string, string | null>
+  >({});
 
   useEffect(() => {
     getScenarios()
-      .then((list) => setSelectedScenario((current) => current ?? list[0] ?? null))
+      .then((list) =>
+        setSelectedScenario((current) => current ?? list[0] ?? null),
+      )
       .catch(() => {});
   }, []);
 
@@ -37,7 +44,7 @@ export default function App() {
             className="header-menu-button"
             onClick={() => navigate("/setup")}
           >
-            Setup AI CSR
+            Edit AI CSR
           </button>
           {/* <button
             className="header-menu-button"
@@ -53,7 +60,22 @@ export default function App() {
         <Routes>
           <Route
             path="/"
-            element={<ParticipantIntake onNext={() => navigate("/chat")} />}
+            element={
+              <ParticipantIntake
+                onStart={(payload: {
+                  participantId: string;
+                  failureMode: {
+                    failure: string | null;
+                    afterFailure: string | null;
+                  };
+                }) => {
+                  const { participantId: id, failureMode: mode } = payload;
+                  setParticipantId(id);
+                  setFailureMode(mode);
+                  navigate("/chat");
+                }}
+              />
+            }
           />
           <Route
             path="/setup"
@@ -65,6 +87,8 @@ export default function App() {
                 setFailureMode={setFailureMode}
                 policyText={policyText}
                 setPolicyText={setPolicyText}
+                moduleSelections={moduleSelections}
+                setModuleSelections={setModuleSelections}
               />
             }
           />
@@ -75,6 +99,8 @@ export default function App() {
                 scenario={selectedScenario}
                 failureMode={failureMode}
                 policyText={policyText}
+                participantId={participantId}
+                moduleSelections={moduleSelections}
               />
             }
           />

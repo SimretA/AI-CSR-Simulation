@@ -1,0 +1,76 @@
+.participant-intake {
+  max-width: 32rem;
+  margin: 1rem auto;
+}
+
+.participant-intake-intro {
+  margin: 0 0 1.25rem;
+  line-height: 1.5;
+  color: #444;
+}
+
+.participant-intake-failures {
+  border: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+.participant-intake-failures legend {
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}
+
+.participant-intake-failure-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.participant-intake-choice {
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.participant-intake-choice.active {
+  border-color: #000;
+  background: #000;
+  color: #fff;
+}
+
+.participant-intake-id {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1.25rem;
+}
+
+.participant-intake-id input {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.participant-intake-start {
+  background-color: #000;
+  color: #fff;
+  padding: 0.5rem 1.25rem;
+  border: none;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.participant-intake-start:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

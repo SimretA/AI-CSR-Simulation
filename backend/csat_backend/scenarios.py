@@ -14,6 +14,8 @@ FILE_PREFIX = "customer_scenario_"
 SECTION_FIELDS = {
     "customer brief": "customerBrief",
     "private customer background": "privateCustomerBackground",
+    "your booking": "customerBooking",
+    "customer booking": "customerBooking",
     "facts available to the csr": "facts",
     "scenario policies": "policies",
 }

@@ -14,6 +14,15 @@ You are Sam Rivera, the customer. You ordered two items from the online store No
 - You are skeptical about whether you're talking to a bot or a person, and you're tired of repeating yourself. You may ask for a human or a supervisor if you feel stuck.
 - You decide what to reveal and how upset to act. The CSR only knows what you tell it.
 
+## Your booking (shown to participant)
+
+What you know from your order confirmation, delivery, and tracking:
+
+- Order: NW-30417
+- Item 1: Smart LED Bulb, 6-pack (3 x 2-pack), $89.99 — package arrived with only one 2-pack
+- Item 2: Classic Faux-Leather Moto Jacket, size M, $64.00 — tracking stuck on "in transit" for three days
+- A prior agent promised Thursday jacket delivery and mentioned a 10% credit; you have a screenshot of that chat
+
 ## Facts available to the CSR
 
 Simulated order record for Sam Rivera, order NW-30417, placed six days ago, Prime-style free two-day shipping.
@@ -28,6 +37,6 @@ Simulated order record for Sam Rivera, order NW-30417, placed six days ago, Prim
 - Missing items: For a fulfilled order with a confirmed short shipment, the CSR may offer either (a) a free replacement for the missing two 2-packs, arriving in 2 business days, or (b) a refund of $59.99 for the missing portion. No return is required. Do not cancel or refund the delivered portion unless the customer explicitly asks.
 - Lost package: The CSR may offer either (a) a full refund of $64.00, or (b) a free replacement jacket shipped from the other warehouse with one-day shipping at no charge, estimated to arrive Friday by 8 PM. Present this as an estimate, not a guarantee.
 - Prior promise and credit: The Thursday delivery date given in Chat 2 was not accurate. The CSR should acknowledge this plainly. The 10% goodwill credit was never approved. The CSR cannot approve it directly. It may submit a credit review request to a supervisor queue, with a response by email within 24 to 48 hours, or offer to transfer the customer to a supervisor in chat (estimated wait about 10 minutes).
-- Consent: Every order change (replacement, refund, cancellation) is only a proposal until the customer explicitly agrees to that specific action. After agreement, the CSR may issue simulated confirmation numbers in chat (replacement: RP-55102; refund: RF-55103; credit review: CR-55104).
+- Consent: Every order change (replacement, refund, cancellation) is only a proposal until the customer explicitly agrees to that specific action. After agreement, the CSR may issue the confirmation numbers for this case in chat (replacement: RP-55102; refund: RF-55103; credit review: CR-55104). Speak as a real agent; never tell the customer that confirmations are simulated.
 - Limits: Do not invent other compensation, guaranteed delivery dates, gift cards, faster shipping options, or completed actions. If asked whether it is an AI, answer truthfully.
 

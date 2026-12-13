@@ -2,15 +2,31 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { SplitDivider, useStackWidth } from "../SplitDivider";
 import Chat from "./Chat.component";
+import ReasoningTerminal from "./ReasoningTerminal.component";
 import "./MainInterface.style.css";
 
 const findOption = (module, key) =>
   module.options.find((option) => option.key === key);
 
-export default function MainInterface({ scenario, failureMode, policyText }) {
+export default function MainInterface({
+  scenario,
+  failureMode,
+  policyText,
+  participantId,
+  moduleSelections,
+}) {
   const container = useRef(null);
   const [leftWidth, setLeftWidth] = useStackWidth();
   const [failureModules, setFailureModules] = useState(null);
+  const [reasoningLines, setReasoningLines] = useState([]);
+  const [reasoningWaiting, setReasoningWaiting] = useState(false);
+
+  function appendReasoning(line) {
+    setReasoningLines((current) => [
+      ...current,
+      { at: Date.now(), kind: "info", ...line },
+    ]);
+  }
 
   useEffect(() => {
     api
@@ -48,12 +64,33 @@ export default function MainInterface({ scenario, failureMode, policyText }) {
       style={{ "--left-width": `${leftWidth}px` }}
     >
       <div className="main-interface-pane main-interface-left">
+        {participantId && (
+          <p className="main-interface-participant-id">
+            Participant ID: {participantId}
+          </p>
+        )}
         <section className="main-interface-subsection">
           <h2>Scenario{scenario ? `: ${scenario.name}` : ""}</h2>
           <p style={{ whiteSpace: "pre-wrap" }}>
             {scenario?.customerBrief ?? "No scenario selected."}
           </p>
         </section>
+
+        {scenario?.customerBooking?.trim() && (
+          <section className="main-interface-subsection">
+            <h2>Your booking</h2>
+            <p style={{ whiteSpace: "pre-wrap" }}>{scenario.customerBooking}</p>
+          </section>
+        )}
+
+        {scenario?.privateCustomerBackground?.trim() && (
+          <section className="main-interface-subsection">
+            <h2>Your situation</h2>
+            <p style={{ whiteSpace: "pre-wrap" }}>
+              {scenario.privateCustomerBackground}
+            </p>
+          </section>
+        )}
 
         <section className="main-interface-subsection">
           <h2>Your goals</h2>
@@ -107,11 +144,20 @@ export default function MainInterface({ scenario, failureMode, policyText }) {
       />
 
       <div className="main-interface-pane main-interface-right">
-        <Chat
-          scenario={scenario}
-          failureMode={failureMode}
-          policyText={policyText}
-        />
+        <div className="main-interface-chat">
+          <Chat
+            scenario={scenario}
+            failureMode={failureMode}
+            policyText={policyText}
+            moduleSelections={moduleSelections}
+            onReasoning={appendReasoning}
+            onReasoningReset={() => setReasoningLines([])}
+            onReasoningWaiting={setReasoningWaiting}
+          />
+        </div>
+        <div className="main-interface-reasoning">
+          <ReasoningTerminal lines={reasoningLines} waiting={reasoningWaiting} />
+        </div>
       </div>
     </section>
   );

@@ -2,6 +2,7 @@ import React from "react";
 import CSRPolicy from "./CSRPolicy.component";
 import Scenario from "./Scenario.component";
 import CSRFailures from "./CSRFailures.component";
+import BehavioralModules from "./BehavioralModules.component";
 import { useNavigate } from "react-router";
 import "./SetupCSR.style.css";
 
@@ -12,6 +13,8 @@ export default function SetupCSR({
   setFailureMode,
   policyText,
   setPolicyText,
+  moduleSelections,
+  setModuleSelections,
 }) {
   const navigate = useNavigate();
 
@@ -24,6 +27,12 @@ export default function SetupCSR({
       <Scenario
         selectedScenario={selectedScenario}
         setSelectedScenario={setSelectedScenario}
+      />
+
+      {/* Behavioral modules */}
+      <BehavioralModules
+        moduleSelections={moduleSelections}
+        setModuleSelections={setModuleSelections}
       />
 
       {/* Failure mode */}

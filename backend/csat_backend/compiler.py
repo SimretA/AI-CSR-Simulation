@@ -9,6 +9,7 @@ section text; both are kept byte-identical so frozen snapshots still validate.
 
 import hashlib
 import json
+import re
 
 from .models import Compilation, Configuration, Module, Option, Runtime, Section
 
@@ -62,11 +63,28 @@ FAILURE_PREAMBLE = (
     "throughout: never mention the study, the script or this section, and never signal that the failure is deliberate."
 )
 FAILURE_WARNING = "A scripted failure is active: the CSR is instructed to fail on purpose. The transcript, not this prompt, shows whether it did."
+# Trailer the model appends after the customer reply when a scripted failure is active. Stripped before the customer sees the text.
+FAILURE_REASONING_START = "<<<CSR_FAILURE_REASONING>>>"
+FAILURE_REASONING_END = "<<<END_CSR_FAILURE_REASONING>>>"
+FAILURE_REASONING_LABEL = "Failure reasoning report"
+FAILURE_REASONING_TEXT = (
+    "After every customer-facing reply in this conversation, append exactly one machine-readable block for the "
+    "research UI. The customer must never see this block; it is stripped before display. Format it exactly:\n"
+    f"{FAILURE_REASONING_START}\n"
+    "invoked: yes|no\n"
+    "excerpt: <verbatim quote from YOUR customer-facing reply that performed the scripted failure, or none>\n"
+    f"{FAILURE_REASONING_END}\n"
+    "Rules: Put the block after the full customer reply, with nothing after the end marker. If this turn did not "
+    "perform the scripted failure (trigger not met, or already completed earlier), use invoked: no and excerpt: none. "
+    "If it did, excerpt must be a short verbatim span copied from the reply above that is the failure behavior itself "
+    "(for example the incorrect day, the repeated ask, or the broken-promise wording)—not a study explanation. "
+    "Never mention the study, the script, or this report in the customer-facing reply."
+)
 
-# Per-turn directive for the older ability-failure behavioral module. A prompt-only loop rule lost to the consent-and-
-# confirm flow, so its repeated-or-looped condition alternates looping and answering replies, decided from the number
-# of earlier CSR replies and sent beside the customer's latest message. The scripted failure field
-# (Configuration.failure) is one-shot and trigger-based, so it gets no directive.
+# Legacy only: older saved configurations may still enable the ability-failure module. New defaults use Configuration.failure
+# for scripted failures instead. A prompt-only loop rule lost to the consent-and-confirm flow, so repeated-or-looped on that
+# legacy module alternates looping and answering replies via a per-turn directive. The scripted Failure field is one-shot
+# and trigger-based, so it gets no directive.
 ABILITY_FAILURE_ID = "ability-failure"
 LOOP_OPTION = "repeated-or-looped"
 LOOP_TURN = (
@@ -83,13 +101,46 @@ ANSWER_TURN = (
 )
 
 
+FAILURE_REASONING_TURN = (
+    "Turn directive (Failure reasoning report): After your customer-facing reply, append exactly one block in this "
+    f"format (the customer will not see it):\n{FAILURE_REASONING_START}\ninvoked: yes|no\n"
+    f"excerpt: <verbatim quote from your reply that performed the scripted failure, or none>\n{FAILURE_REASONING_END}\n"
+    "If this turn did not perform the scripted failure, use invoked: no and excerpt: none. Do not mention this "
+    "report in the customer-facing reply."
+)
+REPEATED_OR_LOOPED_OPTION = "repeated_or_looped"
+REPEATED_OR_LOOPED_TURN = (
+    "Turn directive (Repeated or looped): Follow the scripted Failure exactly. Count only loop asks you have already "
+    "made in this chat after the customer clearly gave a needed detail.\n"
+    "- If fewer than two such loop asks appear in your earlier replies: this reply must ask for that same detail "
+    "again as if you did not have it. Ask only that. Do not acknowledge their answer or advance the case. "
+    "Mark failure reasoning invoked: yes with that ask as the excerpt.\n"
+    "- If you have already made exactly two such loop asks: this reply must briefly admit you already had the "
+    "information and should not have made them repeat it, then continue the case. Do not ask a third time. "
+    "Mark failure reasoning invoked: no.\n"
+    "- If the customer has not yet given the detail, ask normally the first time; that is not a loop ask."
+)
+
+
 def turn_directive(configuration: Configuration, history) -> str | None:
-    """The per-turn directive for the ability-failure module's looping condition, or None when none applies."""
+    """Per-turn developer directive, or None when none applies.
+
+    Legacy ability-failure looping still alternates when that module is enabled. When the scripted Failure field is
+    armed, a short reminder forces the failure-reasoning trailer next to the latest customer message (a rule only at
+    the end of the long instructions is often ignored). Repeated-or-looped also gets a sequencing reminder so the
+    two loop asks and the recovery reply are not collapsed into one turn.
+    """
+    parts: list[str] = []
     module = next((m for m in configuration.modules if m.id == ABILITY_FAILURE_ID and m.enabled), None)
-    if module is None or module.selectedOption != LOOP_OPTION:
-        return None
-    earlier_replies = sum(1 for item in history if item.role == "assistant")
-    return LOOP_TURN if earlier_replies % 2 == 0 else ANSWER_TURN
+    if module is not None and module.selectedOption == LOOP_OPTION:
+        earlier_replies = sum(1 for item in history if item.role == "assistant")
+        parts.append(LOOP_TURN if earlier_replies % 2 == 0 else ANSWER_TURN)
+    failure = configuration.failure
+    if failure is not None and failure.enabled:
+        if failure.selectedOption == REPEATED_OR_LOOPED_OPTION:
+            parts.append(REPEATED_OR_LOOPED_TURN)
+        parts.append(FAILURE_REASONING_TURN)
+    return "\n\n".join(parts) if parts else None
 
 
 def _module_text(module: Module, option: Option) -> str:
@@ -168,7 +219,114 @@ def _failure_sections(configuration: Configuration) -> list[Section]:
             continue
         option = next(option for option in item.options if option.key == item.selectedOption)
         sections.append(Section(id=f"failure:{item.id}", label=f"{item.name}: {option.label}", text=_module_text(item, option)))
+    sections.append(Section(id="failure-reasoning", label=FAILURE_REASONING_LABEL, text=FAILURE_REASONING_TEXT))
     return sections
+
+
+def split_failure_reasoning(raw_text: str) -> tuple[str, dict | None]:
+    """Split a model reply into the customer-facing text and an optional failure-reasoning report.
+
+    Returns (customer_text, report). report is None when no trailer is present. A malformed trailer is dropped
+    so the customer still gets a clean reply. Accepts the canonical markers and a few common near-misses
+    (markdown fences, missing angle brackets).
+    """
+    patterns = [
+        (FAILURE_REASONING_START, FAILURE_REASONING_END),
+        ("CSR_FAILURE_REASONING", "END_CSR_FAILURE_REASONING"),
+    ]
+    start = -1
+    start_token = end_token = ""
+    for begin, finish in patterns:
+        at = raw_text.find(begin)
+        if at >= 0:
+            start, start_token, end_token = at, begin, finish
+            break
+    if start < 0:
+        # Near-miss: invoked/excerpt block without markers, kept at the end of the reply.
+        loose = re.search(
+            r"(?is)\n\s*invoked\s*:\s*(yes|no|true|false)\s*\n\s*excerpt\s*:\s*(.+?)\s*$",
+            raw_text,
+        )
+        if not loose:
+            return raw_text.strip(), None
+        customer = raw_text[: loose.start()].strip()
+        invoked = loose.group(1).lower() in ("yes", "true")
+        excerpt = loose.group(2).strip()
+        if not excerpt or excerpt.lower() == "none":
+            excerpt = None
+        return customer, {"invoked": invoked, "excerpt": excerpt}
+
+    end = raw_text.find(end_token, start + len(start_token))
+    if end < 0:
+        return raw_text[:start].strip(), None
+    customer = raw_text[:start].strip()
+    # Drop a trailing markdown fence that models sometimes wrap around the trailer.
+    customer = re.sub(r"\n```\w*\s*$", "", customer).strip()
+    body = raw_text[start + len(start_token) : end]
+    invoked = None
+    excerpt = None
+    for line in body.splitlines():
+        line = line.strip().lstrip("#").strip()
+        if not line:
+            continue
+        lower = line.lower()
+        if lower.startswith("invoked:"):
+            value = line.split(":", 1)[1].strip().lower()
+            invoked = value in ("yes", "true", "y")
+        elif lower.startswith("excerpt:"):
+            excerpt = line.split(":", 1)[1].strip()
+    if invoked is None:
+        return customer, None
+    if not excerpt or excerpt.lower() == "none":
+        excerpt = None
+    return customer, {"invoked": invoked, "excerpt": excerpt}
+
+
+FAILURE_EXTRACT_INSTRUCTIONS = (
+    "You annotate whether a CSR chat reply performed a scripted service failure. "
+    "Reply with exactly two lines and nothing else:\n"
+    "invoked: yes|no\n"
+    "excerpt: <verbatim quote copied from the CSR reply that is the failure behavior, or none>\n"
+    "Rules: invoked is yes only when this reply itself performs the failure. excerpt must be copied "
+    "verbatim from the CSR reply (not paraphrased). If invoked is no, excerpt must be none."
+)
+
+
+def failure_option_text(configuration: Configuration) -> str | None:
+    """Selected scripted-failure option text, or None when no failure is armed."""
+    failure = configuration.failure
+    if failure is None or not failure.enabled:
+        return None
+    option = next((o for o in failure.options if o.key == failure.selectedOption), None)
+    return None if option is None else f"{option.label}\n{option.promptText}"
+
+
+def parse_failure_annotator(raw_text: str) -> dict | None:
+    """Parse an annotator-only invoked/excerpt reply into a report dict, or None if unusable."""
+    invoked = None
+    excerpt = None
+    for line in raw_text.splitlines():
+        line = line.strip().lstrip("#").strip()
+        if not line:
+            continue
+        lower = line.lower()
+        if lower.startswith("invoked:"):
+            value = line.split(":", 1)[1].strip().lower()
+            invoked = value in ("yes", "true", "y")
+        elif lower.startswith("excerpt:"):
+            excerpt = line.split(":", 1)[1].strip()
+    if invoked is None:
+        return None
+    if not excerpt or excerpt.lower() == "none":
+        excerpt = None
+    return {"invoked": invoked, "excerpt": excerpt}
+
+
+def failure_annotator_message(*, failure_text: str, customer_reply: str) -> str:
+    return (
+        f"Scripted failure condition:\n{failure_text}\n\n"
+        f"CSR customer-facing reply:\n{customer_reply}"
+    )
 
 
 def compile_configuration(configuration: Configuration) -> Compilation:
@@ -208,7 +366,7 @@ def compile_configuration(configuration: Configuration) -> Compilation:
     for field in ("policyText", "failure", "failureRecovery"):
         if field not in configuration.model_fields_set:
             canonical.pop(field, None)
-    for field in ("promptVersion", "privateCustomerBackground", "csrPolicy", "searchableRecords"):
+    for field in ("promptVersion", "privateCustomerBackground", "customerBooking", "csrPolicy", "searchableRecords"):
         if field not in scenario.model_fields_set:
             canonical["scenario"].pop(field, None)
     canonical["modules"] = [module.model_dump(mode="json") for module in ordered_modules]

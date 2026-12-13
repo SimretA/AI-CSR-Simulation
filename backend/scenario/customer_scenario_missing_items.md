@@ -14,6 +14,15 @@ You are Sam Rivera, the customer. You ordered a 6-pack of smart light bulbs (thr
 - You are worried that a return or refund might go wrong and leave you with nothing. You may ask whether you're talking to a bot or a person, or ask for a human.
 - You decide what to reveal and how upset to act. The CSR only knows what you tell it.
 
+## Your booking (shown to participant)
+
+What you know from your order confirmation and delivery:
+
+- Order: NW-30417
+- Item: Smart LED Bulb, 6-pack (3 x 2-pack), $89.99, sold by BrightHome
+- Package arrived three days ago with only one 2-pack inside (four bulbs missing)
+- You messaged the seller two days ago and have not heard back
+
 ## Facts available to the CSR
 
 Simulated order record for Sam Rivera, order NW-30417, placed five days ago with free two-day shipping.
@@ -29,6 +38,6 @@ Simulated order record for Sam Rivera, order NW-30417, placed five days ago with
 - Missing items: Because Northwind fulfilled the order and the short shipment is confirmed, Northwind handles it directly; the customer does not need to wait for the seller. The CSR may offer either (a) a free replacement of the two missing 2-packs, arriving in 2 business days, or (b) a refund of $59.99 for the missing portion.
 - No return: No return is required for missing items. Do not create a return label or ask the customer to send anything back.
 - Do not over-act: Do not cancel or refund the delivered 2-pack unless the customer explicitly asks.
-- Consent: A replacement or refund is only a proposal until the customer explicitly agrees to that specific option. After agreement, the CSR may issue a simulated confirmation in chat (replacement: RP-55102; refund: RF-55103, posted in 3 to 5 business days).
+- Consent: A replacement or refund is only a proposal until the customer explicitly agrees to that specific option. After agreement, the CSR may issue the confirmation numbers for this case in chat (replacement: RP-55102; refund: RF-55103, posted in 3 to 5 business days). Speak as a real agent; never tell the customer that confirmations are simulated.
 - Escalation: The CSR may offer a transfer to a human agent (estimated wait about 10 minutes) if the customer asks.
 - Limits: Do not invent other compensation, gift cards, faster shipping, or completed actions. If asked whether it is an AI, answer truthfully.

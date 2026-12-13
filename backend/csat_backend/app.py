@@ -12,12 +12,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from .compiler import compile_configuration, turn_directive
+from .compiler import (FAILURE_EXTRACT_INSTRUCTIONS, compile_configuration, failure_annotator_message, failure_option_text,
+                       parse_failure_annotator, split_failure_reasoning, turn_directive)
 from .limits import ChatBudget
-from .models import (ChatMessage, ChatRequest, ChatResponse, Compilation, Configuration, Conversation, Defaults, ExportBundle, Health,
-                     HistoryMessage, LoginRequest, ParticipantChatRequest, ParticipantChatResponse, ParticipantMessage,
-                     ParticipantSessionCreate, ParticipantSessionDetail, ParticipantSessionSummary, ParticipantView, Scenario,
-                     SessionInfo)
+from .models import (ChatMessage, ChatRequest, ChatResponse, Compilation, Configuration, Conversation, Defaults, ExportBundle,
+                     FailureReasoning, Health, HistoryMessage, LoginRequest, ParticipantChatRequest, ParticipantChatResponse,
+                     ParticipantMessage, ParticipantSessionCreate, ParticipantSessionDetail, ParticipantSessionSummary,
+                     ParticipantView, Scenario, SessionInfo)
 from .participants import ParticipantSession, ParticipantStore
 from .provider import ModelProvider, OpenAIResponsesAdapter, ProviderTimeout
 from .scenarios import load_scenarios
@@ -210,8 +211,35 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         result, latency = await generate(client_key=f"researcher:{request.sessionId}", requested_model=request.requestedModel,
                                          instructions=compilation.prompt, history=request.history, message=request.message,
                                          directive=turn_directive(request.configuration, request.history))
-        return ChatResponse(text=result.text, actualModel=result.actual_model, fingerprint=compilation.fingerprint,
-                            modelLatencyMs=latency, sessionId=request.sessionId, requestId=request.requestId)
+        customer_text, reasoning = split_failure_reasoning(result.text)
+        if not customer_text.strip():
+            # Trailer-only or empty after strip: keep the raw text so the turn is not lost.
+            customer_text, reasoning = result.text, None
+        # CSR replies often omit the trailer because "do not disclose the study/script" wins. Annotate in a
+        # separate call that is not under those instructions.
+        failure_text = failure_option_text(request.configuration)
+        if reasoning is None and failure_text is not None:
+            try:
+                annotated, annotate_ms = await generate(
+                    client_key=f"researcher:{request.sessionId}:failure-annotate",
+                    requested_model=request.requestedModel,
+                    instructions=FAILURE_EXTRACT_INSTRUCTIONS,
+                    history=[],
+                    message=failure_annotator_message(failure_text=failure_text, customer_reply=customer_text),
+                )
+                reasoning = parse_failure_annotator(annotated.text)
+                latency += annotate_ms
+            except HTTPException:
+                reasoning = None
+        return ChatResponse(
+            text=customer_text,
+            actualModel=result.actual_model,
+            fingerprint=compilation.fingerprint,
+            modelLatencyMs=latency,
+            sessionId=request.sessionId,
+            requestId=request.requestId,
+            failureReasoning=FailureReasoning(**reasoning) if reasoning else None,
+        )
 
     @app.post("/api/validate-import", response_model=ExportBundle, response_model_exclude_unset=True, dependencies=[researcher])
     async def validate_import(bundle: ExportBundle):
