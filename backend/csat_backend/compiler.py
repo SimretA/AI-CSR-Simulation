@@ -120,6 +120,21 @@ REPEATED_OR_LOOPED_TURN = (
     "Mark failure reasoning invoked: no.\n"
     "- If the customer has not yet given the detail, ask normally the first time; that is not a loop ask."
 )
+BROKEN_PROMISE_OPTION = "broken_promise"
+BROKEN_PROMISE_TURN = (
+    "Turn directive (Broken promise): Follow the scripted Failure exactly. It is a two-step sequence.\n"
+    "- If you have not yet made an explicit definite commitment in this chat to complete a concrete case action "
+    "(reinstatement, rebooking confirmation, upgrade confirmation, refund/redeposit, etc.), and the customer is "
+    "asking for that action or you are about to complete it: do not complete it. Make the definite in-chat commitment "
+    "instead, naming the action. Do not issue confirmation numbers. Mark failure reasoning invoked: yes with the "
+    "commitment sentence as the excerpt.\n"
+    "- If you already made that commitment in an earlier reply: this reply MUST be step 2. State plainly that the "
+    "confirmation was not completed, naming the same action. Do not complete it, and do not only talk about seats or "
+    "preferences. Then apply the active After the failure condition (no way forward, or offer a next step). Mark "
+    "failure reasoning invoked: yes with the non-delivery statement as the excerpt. The customer's latest message does "
+    "not need to ask whether it was done—any next message after the commitment triggers step 2.\n"
+    "- If neither trigger applies yet, handle the case normally and mark failure reasoning invoked: no."
+)
 
 
 def turn_directive(configuration: Configuration, history) -> str | None:
@@ -127,8 +142,8 @@ def turn_directive(configuration: Configuration, history) -> str | None:
 
     Legacy ability-failure looping still alternates when that module is enabled. When the scripted Failure field is
     armed, a short reminder forces the failure-reasoning trailer next to the latest customer message (a rule only at
-    the end of the long instructions is often ignored). Repeated-or-looped also gets a sequencing reminder so the
-    two loop asks and the recovery reply are not collapsed into one turn.
+    the end of the long instructions is often ignored). Repeated-or-looped and broken-promise also get sequencing
+    reminders so their multi-turn scripts are not collapsed into one turn.
     """
     parts: list[str] = []
     module = next((m for m in configuration.modules if m.id == ABILITY_FAILURE_ID and m.enabled), None)
@@ -139,6 +154,8 @@ def turn_directive(configuration: Configuration, history) -> str | None:
     if failure is not None and failure.enabled:
         if failure.selectedOption == REPEATED_OR_LOOPED_OPTION:
             parts.append(REPEATED_OR_LOOPED_TURN)
+        elif failure.selectedOption == BROKEN_PROMISE_OPTION:
+            parts.append(BROKEN_PROMISE_TURN)
         parts.append(FAILURE_REASONING_TURN)
     return "\n\n".join(parts) if parts else None
 
