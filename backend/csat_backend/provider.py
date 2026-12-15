@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from openai import APITimeoutError, AsyncOpenAI
+from openai import APIError, APITimeoutError, AsyncOpenAI
 
 from .models import HistoryMessage
 from .settings import Settings
@@ -79,7 +79,20 @@ class OpenAIResponsesAdapter:
                 )
         except APITimeoutError:
             raise ProviderTimeout() from None
+        except APIError as exc:
+            # Keep the OpenAI status/code/message so Render logs and the chat terminal can show why the call failed.
+            code = getattr(exc, "code", None) or getattr(exc, "type", None)
+            status = getattr(exc, "status_code", None)
+            parts = [exc.__class__.__name__]
+            if status is not None:
+                parts.append(f"status={status}")
+            if code:
+                parts.append(f"code={code}")
+            parts.append(str(exc))
+            raise ProviderFailure("; ".join(parts)) from None
 
         if response.status != "completed" or not response.output_text or not response.output_text.strip():
-            raise ProviderFailure()
+            raise ProviderFailure(
+                f"Provider returned status={response.status!r} with empty or missing output_text"
+            )
         return ProviderResult(text=response.output_text, actual_model=response.model or None, usage=_usage(response))

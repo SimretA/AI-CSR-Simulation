@@ -226,8 +226,10 @@ export default function Chat({
       // Put the unanswered message back in the box so it can be sent again.
       setMessages(history);
       setInput(text);
-      setError(errorText(err));
-      trace({ tag: "turn", kind: "error", text: errorText(err) });
+      const message = errorText(err);
+      console.error("[chat] model request failed:", message, err);
+      setError(message);
+      trace({ tag: "turn", kind: "error", text: message });
     } finally {
       setWaiting(false);
       onReasoningWaiting?.(false);

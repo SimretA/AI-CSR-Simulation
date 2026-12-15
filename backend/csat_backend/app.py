@@ -1,6 +1,9 @@
 """Local API with strict validation, bounded input, and sanitized public errors."""
 
 import asyncio
+import logging
+import re
+import sys
 from datetime import datetime, timezone
 from time import perf_counter
 from uuid import uuid4
@@ -32,6 +35,20 @@ MAX_HISTORY_MESSAGES = 100
 MAX_HISTORY_CHARACTERS = 120_000
 MAX_MESSAGE_CHARACTERS = 20_000
 INVALID_INPUT = "Invalid input or unsupported schema version. Check required fields, module IDs, options, and runtime ranges."
+logger = logging.getLogger("csat_backend")
+_SECRET_TOKEN = re.compile(r"(sk-[A-Za-z0-9_-]+)|(Bearer\s+\S+)", re.IGNORECASE)
+
+
+def public_provider_error(exc: BaseException) -> str:
+    """Human-readable provider failure for logs/UI; redacts key-shaped tokens."""
+    raw = f"{type(exc).__name__}: {exc}".strip()
+    raw = _SECRET_TOKEN.sub("[redacted]", raw)
+    if len(raw) > 500:
+        raw = raw[:500] + "…"
+    return (
+        f"The model request failed ({raw}). "
+        "Check backend configuration or retry this turn; no automatic retry was made."
+    )
 
 
 def validation_detail(error: RequestValidationError) -> str:
@@ -196,8 +213,11 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
             raise HTTPException(status_code=504, detail="The model request timed out. You can retry this turn; no automatic retry was made.") from None
         except HTTPException:
             raise
-        except Exception:
-            raise HTTPException(status_code=502, detail="The model request failed. Check backend configuration or retry this turn; no automatic retry was made.") from None
+        except Exception as exc:
+            # Full traceback goes to Render/local server logs; redacted summary is returned to the UI terminal.
+            print(f"Model request failed: {exc!r}", file=sys.stderr, flush=True)
+            logger.exception("Model request failed")
+            raise HTTPException(status_code=502, detail=public_provider_error(exc)) from None
         finally:
             budget.release()
         return result, (perf_counter() - started) * 1000
