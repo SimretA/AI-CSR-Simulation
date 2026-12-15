@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from openai import APITimeoutError, AsyncOpenAI
+from openai import APIError, APITimeoutError, AsyncOpenAI
 
 from .models import HistoryMessage
 from .settings import Settings
@@ -44,8 +44,9 @@ class ProviderTimeout(Exception):
 
 
 class ModelProvider(Protocol):
+    # directive is passed only when a turn needs one, so providers that do not accept it keep working otherwise.
     async def generate(
-        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str
+        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str, directive: str | None = None
     ) -> ProviderResult: ...
 
 
@@ -54,9 +55,12 @@ class OpenAIResponsesAdapter:
         self.settings = settings
 
     async def generate(
-        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str
+        self, *, model: str, instructions: str, history: list[HistoryMessage], message: str, directive: str | None = None
     ) -> ProviderResult:
         inputs = [{"role": item.role, "content": item.content} for item in history]
+        if directive:
+            # Placed next to the latest customer message; a rule at the end of the long instructions was ignored.
+            inputs.append({"role": "developer", "content": directive})
         inputs.append({"role": "user", "content": message})
         try:
             async with AsyncOpenAI(
@@ -75,7 +79,20 @@ class OpenAIResponsesAdapter:
                 )
         except APITimeoutError:
             raise ProviderTimeout() from None
+        except APIError as exc:
+            # Keep the OpenAI status/code/message so Render logs and the chat terminal can show why the call failed.
+            code = getattr(exc, "code", None) or getattr(exc, "type", None)
+            status = getattr(exc, "status_code", None)
+            parts = [exc.__class__.__name__]
+            if status is not None:
+                parts.append(f"status={status}")
+            if code:
+                parts.append(f"code={code}")
+            parts.append(str(exc))
+            raise ProviderFailure("; ".join(parts)) from None
 
         if response.status != "completed" or not response.output_text or not response.output_text.strip():
-            raise ProviderFailure()
+            raise ProviderFailure(
+                f"Provider returned status={response.status!r} with empty or missing output_text"
+            )
         return ProviderResult(text=response.output_text, actual_model=response.model or None, usage=_usage(response))

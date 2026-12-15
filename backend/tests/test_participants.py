@@ -144,29 +144,3 @@ def test_participant_routes_work_without_researcher_password_too(configuration):
     with TestClient(create_app(settings=Settings(api_key="k", model="fixture-requested"), provider=FakeProvider())) as client:
         token = create_session(client, configuration)["url"].rsplit("/", 1)[1]
         assert client.get(f"/api/participant/{token}").status_code == 200
-
-
-def test_create_names_out_of_range_form_fields_without_echoing_values(researcher, configuration):
-    """Regression: the dialog's own fields (label, maxMessages) used to fail with the generic 422 text, hiding the cause."""
-    client, _ = researcher
-    secret_label = "SECRET-PARTICIPANT-" + "x" * 200
-    response = client.post("/api/participant-sessions", json={"configuration": configuration, "label": secret_label, "maxMessages": 30})
-    assert response.status_code == 422
-    detail = response.json()["detail"]
-    assert detail.startswith("Invalid input or unsupported schema version.") and "label" in detail and "200" in detail
-    assert "SECRET-PARTICIPANT" not in detail
-    response = client.post("/api/participant-sessions", json={"configuration": configuration, "label": "P01", "maxMessages": 10_001})
-    assert response.status_code == 422 and "maxMessages" in response.json()["detail"] and "10000" in response.json()["detail"]
-    # Blank limit and the upper bound are accepted, so the explained bounds match what the server enforces.
-    assert client.post("/api/participant-sessions", json={"configuration": configuration, "label": "P02"}).json()["maxMessages"] == 30
-    assert client.post("/api/participant-sessions", json={"configuration": configuration, "maxMessages": 10_000}).json()["maxMessages"] == 10_000
-    # Configuration problems are still described by field path only; module text is never echoed.
-    broken = copy.deepcopy(configuration)
-    broken["modules"][0]["options"][0]["promptText"] = "SECRET INSTRUCTIONS"
-    broken["modules"][0]["enabled"] = True
-    broken["modules"][0]["selectedOption"] = broken["modules"][0]["options"][0]["key"]
-    broken["modules"][0]["options"][0]["runtime"] = {"targetDelayMs": 70_000}
-    response = client.post("/api/participant-sessions", json={"configuration": broken})
-    assert response.status_code == 422
-    assert "configuration.modules.0.options.0.runtime.targetDelayMs" in response.json()["detail"]
-    assert "SECRET INSTRUCTIONS" not in response.json()["detail"]

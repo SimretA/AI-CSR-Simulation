@@ -86,14 +86,22 @@ def test_frozen_model_and_fingerprint_mismatch_prevents_provider_call(configurat
     assert not provider.calls
 
 
-@pytest.mark.parametrize("error,status", [(RuntimeError("secret-key provider body"), 502), (TimeoutError("secret timeout detail"), 504)])
+@pytest.mark.parametrize("error,status", [(RuntimeError("sk-abcSECRETKEY123 provider body"), 502), (TimeoutError("secret timeout detail"), 504)])
 def test_provider_errors_are_sanitized_without_retry(configuration, error, status):
     provider = FakeProvider(error)
     with client_for(provider) as client:
         body = chat_body(configuration, client.post("/api/compile", json=configuration).json())
         response = client.post("/api/chat", json=body)
     assert response.status_code == status
-    assert "secret" not in response.text.lower()
+    assert "sk-abc" not in response.text
+    assert "SECRETKEY" not in response.text
+    if status == 502:
+        detail = response.json()["detail"]
+        assert "The model request failed" in detail
+        assert "RuntimeError" in detail
+        assert "[redacted]" in detail
+    else:
+        assert "secret" not in response.text.lower()
     assert len(provider.calls) == 1
 
 

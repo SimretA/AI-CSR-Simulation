@@ -1,13 +1,15 @@
 import { useId, useState, type ReactNode } from 'react';
-interface Props {value:string;defaultValue:string|null;onChange:(value:string)=>void}
+interface Props {value:string;defaultValue:string|null;onChange:(value:string)=>void;
+ /** Position of the policy among the numbered areas of the configuration screen. */
+ number?:number}
 /** The unified CSR policy: one Markdown document that says what the CSR may or must do. It is not a behavioral module:
  *  there is no on/off switch and no condition, and the same text is compiled into every experimental condition. */
-export function PolicyEditor({value,defaultValue,onChange}:Props) {
+export function PolicyEditor({value,defaultValue,onChange,number=2}:Props) {
  const id=useId();
  const [undo,setUndo]=useState<string|null>(null);
  const sections=value.split('\n').filter(line=>/^#{1,6}\s/.test(line)).length;
  return <section className="stack-layer policy-editor" aria-labelledby={id+'-title'}>
-  <div className="layer-heading"><h3 id={id+'-title'}><span className="layer-number" aria-hidden="true">2</span>CSR Policy</h3><span>What rules must the agent follow?</span></div>
+  <div className="layer-heading"><h3 id={id+'-title'}><span className="layer-number" aria-hidden="true">{number}</span>CSR Policy</h3><span>What rules must the agent follow?</span></div>
   <p className="help" id={id+'-help'}>One Markdown document, identical in every condition.</p>
   <label className="sr-only" htmlFor={id}>CSR policy (Markdown)</label>
   <textarea id={id} className="policy-text" aria-describedby={id+'-help'} value={value} rows={10} onChange={event=>{setUndo(null);onChange(event.target.value);}}/>

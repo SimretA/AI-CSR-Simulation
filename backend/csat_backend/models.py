@@ -109,9 +109,15 @@ class CsrPolicy(StrictModel):
 
 class Scenario(StrictModel):
     # Optional additions preserve the schema-1 historical snapshot format.
-    promptVersion: Literal[2] | None = None
+    # promptVersion 2 keeps the customer brief out of the CSR prompt. Version 3 additionally compiles the scenario as a
+    # CSR case record (facts) with the searchable records as a section of their own.
+    promptVersion: Literal[2, 3] | None = None
     privateCustomerBackground: Text | None = None
+    # Participant-facing booking/order summary (times, seats, refs). Never compiled into the CSR prompt.
+    customerBooking: Text | None = None
     csrPolicy: CsrPolicy | None = None
+    # Static data standing in for airline systems: what a lookup would return. Absent in scenarios saved before it existed.
+    searchableRecords: Text | None = None
     id: Identifier
     name: NonBlank
     customerBrief: Text
@@ -120,6 +126,12 @@ class Scenario(StrictModel):
     requiredInformation: Text
     permittedAssistance: Text
     researcherChecklist: Text
+
+
+class FailureRecovery(Module):
+    """What the CSR does after a scripted failure, in the module format. appliesTo names the failure conditions
+    (option keys of Configuration.failure) it can follow."""
+    appliesTo: Annotated[list[Identifier], Field(min_length=1, max_length=100)]
 
 
 class Configuration(StrictModel):
@@ -134,6 +146,11 @@ class Configuration(StrictModel):
     policyText: Text | None = None
     scenario: Scenario
     modules: Annotated[list[Module], Field(max_length=100)]
+    # Researcher-scripted service failure and what the CSR does after it. Both reuse the module format: a disabled
+    # module is the "None" condition, and the option keys are the Code V2 identifiers. Optional so configurations
+    # saved before they existed keep their format and fingerprint.
+    failure: Module | None = None
+    failureRecovery: FailureRecovery | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -152,6 +169,19 @@ class Configuration(StrictModel):
             raise ValueError("Enable only one response delay module.")
         if self.policyText is not None and self.scenario.csrPolicy is not None:
             raise ValueError("Use either policyText or the legacy scenario.csrPolicy, not both.")
+        newer = self.scenario.promptVersion == 3 or self.scenario.searchableRecords is not None or self.failure is not None or self.failureRecovery is not None
+        if newer and self.policyText is None:
+            raise ValueError("Searchable records, failures and scenario promptVersion 3 need the unified policy (policyText).")
+        for item in (self.failure, self.failureRecovery):
+            if item is not None and item.kind != "prompt":
+                raise ValueError("Failure and recovery conditions are prompt instructions, not runtime settings.")
+        recovery = self.failureRecovery
+        if recovery is not None:
+            if self.failure is not None and not set(recovery.appliesTo) <= {option.key for option in self.failure.options}:
+                raise ValueError("failureRecovery.appliesTo must name conditions of the failure.")
+            applies = self.failure is not None and self.failure.enabled and self.failure.selectedOption in recovery.appliesTo
+            if recovery.enabled and not applies:
+                raise ValueError("Recovery after failure can be active only together with a failure it applies to.")
         return self
 
 
@@ -163,7 +193,7 @@ class Section(StrictModel):
 
 class Compilation(StrictModel):
     prompt: Annotated[str, StringConstraints(max_length=20_000_000)]
-    sections: Annotated[list[Section], Field(max_length=104)]
+    sections: Annotated[list[Section], Field(max_length=108)]
     runtime: Runtime
     fingerprint: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
     warnings: Annotated[list[ShortText], Field(max_length=100)]
@@ -184,6 +214,12 @@ class ChatRequest(StrictModel):
     fingerprint: Annotated[str, StringConstraints(max_length=100)]
 
 
+class FailureReasoning(StrictModel):
+    """Which part of the CSR reply performed the scripted failure this turn, when reported."""
+    invoked: bool
+    excerpt: str | None = None
+
+
 class ChatResponse(StrictModel):
     text: str
     actualModel: str | None
@@ -191,6 +227,8 @@ class ChatResponse(StrictModel):
     modelLatencyMs: Annotated[float, Field(ge=0)]
     sessionId: str
     requestId: str
+    # Present when a scripted failure is armed and the model returned a parseable reasoning trailer.
+    failureReasoning: FailureReasoning | None = None
 
 
 class Health(StrictModel):
@@ -322,6 +360,7 @@ class ParticipantView(StrictModel):
     scenarioName: NonBlank
     customerBrief: Text
     privateCustomerBackground: Text | None
+    customerBooking: Text | None = None
     targetDelayMs: Delay
     remainingMessages: Annotated[int, Field(ge=0)]
     messages: list[ParticipantMessage]

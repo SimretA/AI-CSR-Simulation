@@ -1,0 +1,44 @@
+.behavioral-modules-help {
+  margin: 0 0 1rem;
+  color: #555;
+  line-height: 1.45;
+}
+
+.behavioral-module {
+  border: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+.behavioral-module legend {
+  font-weight: 500;
+  margin-bottom: 0.35rem;
+}
+
+.behavioral-module-definition {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  color: #555;
+  line-height: 1.4;
+}
+
+.behavioral-module-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.behavioral-module-choice {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #ccc;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.behavioral-module-choice.active {
+  border-color: #000;
+  background: #000;
+  color: #fff;
+}

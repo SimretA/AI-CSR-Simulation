@@ -13,7 +13,9 @@ function hasDraftShape(value:unknown):boolean {
  if(!text(value.scenario,['id','name','customerBrief','facts','policies','requiredInformation','permittedAssistance','researcherChecklist']))return false;
  const policy=value.scenario.csrPolicy;
  if(policy!=null&&(!record(policy)||typeof policy.enabled!=='boolean'||!Array.isArray(policy.entries)||!policy.entries.every(entry=>record(entry)&&text(entry,['id','title','text']))))return false;
- return value.modules.every(module=>{
+ if(!optionalText(value.scenario,['searchableRecords','privateCustomerBackground','customerBooking']))return false;
+ // The failure settings use the module format and are absent in drafts saved before they existed.
+ return [...value.modules,...[value.failure,value.failureRecovery].filter(item=>item!=null)].every(module=>{
   if(!record(module)||!text(module,['id','name','definition','scope','exclusions','applicability','selectedOption'])||!['prompt','runtime'].includes(String(module.kind))||typeof module.enabled!=='boolean'||typeof module.order!=='number'||typeof module.revision!=='number'||!Array.isArray(module.options)||!record(module.evidence))return false;
   if(!module.options.every(option=>record(option)&&text(option,['key','label'])&&optionalText(option,['promptText'])&&(option.runtime==null||(record(option.runtime)&&typeof option.runtime.targetDelayMs==='number'))))return false;
   const evidence=module.evidence;

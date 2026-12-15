@@ -46,11 +46,20 @@ participant sessions on that server.
 
 ## 3. Configure a High or Low condition
 
-1. The left panel shows, top to bottom: **1 Scenario** (Flight cancellation: its name, the customer task and the
-   case record), **2 CSR Policy** (one document, shared by every condition) and **3 Behavioral Modules** in prompt
-   order. Nothing else is configurable on the screen (local build). If the panel starts with "This draft has
-   settings that this screen does not show", the draft came from an older configuration: read the list, and
-   choose **Use standard settings** unless the test plan calls for that older configuration.
+1. The left panel shows, top to bottom: **1 Customer Scenario** (the scenario name, the customer task and the
+   customer's preferences and private constraints, none of which is sent to the CSR), **2 CSR Case Record** (what
+   is already on file), **3 Searchable Records** (what a lookup returns: the replacement flight and its cabin
+   availability), **4 CSR Policy** (one document, shared by every condition), **5 Behavioral Modules** in prompt
+   order (the five style modules, then **CSR expertise / experience**, then **+ Add module** for a custom module)
+   and **6 Failures** (one scripted service failure, **None** unless the test plan names one, and, only with
+   Broken promise, what the agent does after it). Every module is off until you switch it on (local build). If the panel starts with "This
+   draft has settings that this screen does not show", or the Searchable Records field is empty, the draft came
+   from an older configuration: use **Menu > Load updated defaults** to get the current scenario (the older
+   draft is kept as a saved configuration), unless the test plan calls for that older configuration.
+
+   When a failure is selected, the agent is instructed to fail on purpose at one point of the conversation.
+   Judge it from the transcript: the selection only puts the instruction into the prompt. Session details and
+   the observation record name the failure; the conversation itself never does.
 2. Enable **one** module and choose its condition. Leave every other module disabled unless the test plan says
    otherwise, and note any deviation in your observation.
 

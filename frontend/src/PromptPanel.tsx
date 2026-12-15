@@ -19,7 +19,7 @@ export function PromptPanel({preview,active,loading,error}:Props) {
     {compiled.warnings.map((warning,index)=><Notice key={index} kind="warning">{warning}</Notice>)}
     <div className="prompt-section-heading"><span>LANGUAGE INSTRUCTIONS</span><span>{compiled.sections.length} sections</span></div>
     <div className="compiled-sections" data-testid="compiled-prompt">{compiled.sections.map((section,index)=><section className="compiled-section" key={section.id+'-'+index}><h3><span>{String(index+1).padStart(2,'0')}</span>{section.label}</h3><pre>{section.text}</pre></section>)}</div>
-    <p className="prompt-footnote">Evidence records, researcher checklists, disabled modules, unselected options, and runtime settings are excluded from these language instructions.</p>
+    <p className="prompt-footnote">The customer scenario, evidence records, researcher checklists, disabled modules, unselected options, and runtime settings are excluded from these language instructions.</p>
    </>}
   </div>
   <div className="panel-bottom prompt-bottom"><span className="backend-mark" aria-hidden="true">⌘</span> One server compiler for preview and chat</div>

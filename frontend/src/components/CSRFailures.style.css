@@ -1,0 +1,15 @@
+.csr-failures-field {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.csr-failures-field > span {
+  min-width: 9rem;
+}
+
+.csr-failures-note {
+  margin: 0;
+  color: #777;
+}

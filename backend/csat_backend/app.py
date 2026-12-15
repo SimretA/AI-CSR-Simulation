@@ -1,25 +1,30 @@
 """Local API with strict validation, bounded input, and sanitized public errors."""
 
 import asyncio
+import logging
+import re
+import sys
 from datetime import datetime, timezone
 from time import perf_counter
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from .compiler import compile_configuration
+from .compiler import (FAILURE_EXTRACT_INSTRUCTIONS, compile_configuration, failure_annotator_message, failure_option_text,
+                       parse_failure_annotator, split_failure_reasoning, turn_directive)
 from .limits import ChatBudget
-from .models import (ChatMessage, ChatRequest, ChatResponse, Compilation, Configuration, Conversation, Defaults, ExportBundle, Health,
-                     HistoryMessage, LoginRequest, ParticipantChatRequest, ParticipantChatResponse, ParticipantMessage,
-                     ParticipantSessionCreate, ParticipantSessionDetail, ParticipantSessionSummary, ParticipantView, SessionInfo)
+from .models import (ChatMessage, ChatRequest, ChatResponse, Compilation, Configuration, Conversation, Defaults, ExportBundle,
+                     FailureReasoning, Health, HistoryMessage, LoginRequest, ParticipantChatRequest, ParticipantChatResponse,
+                     ParticipantMessage, ParticipantSessionCreate, ParticipantSessionDetail, ParticipantSessionSummary,
+                     ParticipantView, Scenario, SessionInfo)
 from .participants import ParticipantSession, ParticipantStore
 from .provider import ModelProvider, OpenAIResponsesAdapter, ProviderTimeout
+from .scenarios import load_scenarios
 from .security import (RESEARCHER, LoginThrottle, clear_session_cookie, current_role, password_matches,
                        require_researcher, set_session_cookie, sign_session)
 from .settings import BACKEND_ROOT, Settings, load_settings
@@ -30,6 +35,20 @@ MAX_HISTORY_MESSAGES = 100
 MAX_HISTORY_CHARACTERS = 120_000
 MAX_MESSAGE_CHARACTERS = 20_000
 INVALID_INPUT = "Invalid input or unsupported schema version. Check required fields, module IDs, options, and runtime ranges."
+logger = logging.getLogger("csat_backend")
+_SECRET_TOKEN = re.compile(r"(sk-[A-Za-z0-9_-]+)|(Bearer\s+\S+)", re.IGNORECASE)
+
+
+def public_provider_error(exc: BaseException) -> str:
+    """Human-readable provider failure for logs/UI; redacts key-shaped tokens."""
+    raw = f"{type(exc).__name__}: {exc}".strip()
+    raw = _SECRET_TOKEN.sub("[redacted]", raw)
+    if len(raw) > 500:
+        raw = raw[:500] + "…"
+    return (
+        f"The model request failed ({raw}). "
+        "Check backend configuration or retry this turn; no automatic retry was made."
+    )
 
 
 def validation_detail(error: RequestValidationError) -> str:
@@ -155,13 +174,6 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         current = app.state.settings
         return Health(configured=current.configured, apiKeyPresent=bool(current.api_key.strip()), requestedModel=current.model or None)
 
-    @app.get("/api/defaults", response_model=Defaults, response_model_exclude_unset=True, dependencies=[researcher])
-    async def defaults():
-        try:
-            path = BACKEND_ROOT.parent / "shared" / "defaults.json"
-            return Defaults.model_validate_json(path.read_text(encoding="utf-8-sig"))
-        except (OSError, ValidationError, ValueError):
-            raise HTTPException(status_code=500, detail="Default configuration could not be loaded.") from None
 
     @app.post("/api/compile", response_model=Compilation, dependencies=[researcher])
     async def compile_preview(configuration: Configuration):
@@ -179,7 +191,8 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         if len(message) > MAX_MESSAGE_CHARACTERS or any(len(item.content) > MAX_MESSAGE_CHARACTERS for item in history):
             raise HTTPException(status_code=413, detail="A message is too long. Shorten it or start a new conversation.")
 
-    async def generate(*, client_key: str, requested_model: str | None, instructions: str, history: list[HistoryMessage], message: str):
+    async def generate(*, client_key: str, requested_model: str | None, instructions: str, history: list[HistoryMessage], message: str,
+                       directive: str | None = None):
         """Admit against the budget, call the provider once, and translate failures into sanitized errors."""
         current = app.state.settings
         if not current.configured:
@@ -191,7 +204,8 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         budget.acquire(client_key)
         started = perf_counter()
         try:
-            result = await asyncio.wait_for(adapter.generate(model=requested_model, instructions=instructions, history=history, message=message),
+            extra = {"directive": directive} if directive else {}
+            result = await asyncio.wait_for(adapter.generate(model=requested_model, instructions=instructions, history=history, message=message, **extra),
                                             timeout=current.timeout_seconds)
             if not isinstance(result.text, str) or not result.text.strip():
                 raise ValueError("Empty provider response.")
@@ -199,8 +213,11 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
             raise HTTPException(status_code=504, detail="The model request timed out. You can retry this turn; no automatic retry was made.") from None
         except HTTPException:
             raise
-        except Exception:
-            raise HTTPException(status_code=502, detail="The model request failed. Check backend configuration or retry this turn; no automatic retry was made.") from None
+        except Exception as exc:
+            # Full traceback goes to Render/local server logs; redacted summary is returned to the UI terminal.
+            print(f"Model request failed: {exc!r}", file=sys.stderr, flush=True)
+            logger.exception("Model request failed")
+            raise HTTPException(status_code=502, detail=public_provider_error(exc)) from None
         finally:
             budget.release()
         return result, (perf_counter() - started) * 1000
@@ -212,9 +229,37 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         if request.fingerprint != compilation.fingerprint:
             raise HTTPException(status_code=409, detail="The configuration fingerprint does not match this snapshot. Start a new conversation.")
         result, latency = await generate(client_key=f"researcher:{request.sessionId}", requested_model=request.requestedModel,
-                                         instructions=compilation.prompt, history=request.history, message=request.message)
-        return ChatResponse(text=result.text, actualModel=result.actual_model, fingerprint=compilation.fingerprint,
-                            modelLatencyMs=latency, sessionId=request.sessionId, requestId=request.requestId)
+                                         instructions=compilation.prompt, history=request.history, message=request.message,
+                                         directive=turn_directive(request.configuration, request.history))
+        customer_text, reasoning = split_failure_reasoning(result.text)
+        if not customer_text.strip():
+            # Trailer-only or empty after strip: keep the raw text so the turn is not lost.
+            customer_text, reasoning = result.text, None
+        # CSR replies often omit the trailer because "do not disclose the study/script" wins. Annotate in a
+        # separate call that is not under those instructions.
+        failure_text = failure_option_text(request.configuration)
+        if reasoning is None and failure_text is not None:
+            try:
+                annotated, annotate_ms = await generate(
+                    client_key=f"researcher:{request.sessionId}:failure-annotate",
+                    requested_model=request.requestedModel,
+                    instructions=FAILURE_EXTRACT_INSTRUCTIONS,
+                    history=[],
+                    message=failure_annotator_message(failure_text=failure_text, customer_reply=customer_text),
+                )
+                reasoning = parse_failure_annotator(annotated.text)
+                latency += annotate_ms
+            except HTTPException:
+                reasoning = None
+        return ChatResponse(
+            text=customer_text,
+            actualModel=result.actual_model,
+            fingerprint=compilation.fingerprint,
+            modelLatencyMs=latency,
+            sessionId=request.sessionId,
+            requestId=request.requestId,
+            failureReasoning=FailureReasoning(**reasoning) if reasoning else None,
+        )
 
     @app.post("/api/validate-import", response_model=ExportBundle, response_model_exclude_unset=True, dependencies=[researcher])
     async def validate_import(bundle: ExportBundle):
@@ -223,128 +268,36 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
                 raise HTTPException(status_code=422, detail="An imported conversation has an inconsistent compiled snapshot. Export it again from a supported version.")
         return bundle
 
-    @app.get("/api/limits", dependencies=[researcher])
-    async def limits():
-        return app.state.budget.snapshot()
 
-    # --- Participant sessions: researcher side ---------------------------------------------------------------------
 
-    def summarize(session: ParticipantSession) -> ParticipantSessionSummary:
-        enabled = sorted((m for m in session.configuration.modules if m.enabled), key=lambda m: (m.order, m.id))
-        return ParticipantSessionSummary(
-            id=session.id, label=session.label, url=f"/participant/{session.token}", createdAt=_iso(session.created_at),
-            expiresAt=_iso(session.expires_at), status=session.status(), customerTurns=session.customer_turns,
-            maxMessages=session.max_messages, requestedModel=session.requested_model, fingerprint=session.compilation.fingerprint,
-            conditions=[f"{m.name}: {next(o.label for o in m.options if o.key == m.selectedOption)}" for m in enabled],
-        )
 
-    def as_conversation(session: ParticipantSession) -> Conversation:
-        """Export-compatible record so researchers can import a participant transcript with the existing Import JSON flow."""
-        messages = [ChatMessage(id=m.id, role=m.role, content=m.content, status="complete", actualModel=m.actualModel) for m in session.messages]
-        return Conversation(id=f"participant-{session.id}", title=f"Participant: {session.label}", createdAt=_iso(session.created_at),
-                            configuration=session.configuration, compilation=session.compilation, requestedModel=session.requested_model, messages=messages)
 
-    @app.post("/api/participant-sessions", response_model=ParticipantSessionSummary, dependencies=[researcher])
-    async def create_participant_session(body: ParticipantSessionCreate):
-        current = app.state.settings
-        compilation = bounded_compilation(body.configuration)
+#####################API ENDPOINTS V2####################################################
+    @app.get("/api/defaults", response_model=Defaults, response_model_exclude_unset=True, dependencies=[researcher])
+    async def defaults():
         try:
-            session = app.state.participants.create(label=body.label, configuration=body.configuration, compilation=compilation,
-                                                    requested_model=current.model or None, max_messages=body.maxMessages or current.participant_max_messages,
-                                                    hours=current.participant_hours)
-        except ValueError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from None
-        return summarize(session)
+            path = BACKEND_ROOT.parent / "shared" / "defaults.json"
+            return Defaults.model_validate_json(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValidationError, ValueError):
+            raise HTTPException(status_code=500, detail="Default configuration could not be loaded.") from None
 
-    @app.get("/api/participant-sessions", response_model=list[ParticipantSessionSummary], dependencies=[researcher])
-    async def list_participant_sessions():
-        return [summarize(session) for session in app.state.participants.list()]
-
-    @app.get("/api/participant-sessions/{session_id}", response_model=ParticipantSessionDetail, response_model_exclude_unset=True, dependencies=[researcher])
-    async def participant_session_detail(session_id: str):
-        session = app.state.participants.get(session_id)
-        if session is None:
-            raise HTTPException(status_code=404, detail="Unknown participant session.")
-        return ParticipantSessionDetail(**summarize(session).model_dump(), conversation=as_conversation(session))
-
-    @app.delete("/api/participant-sessions/{session_id}", response_model=ParticipantSessionSummary, dependencies=[researcher])
-    async def revoke_participant_session(session_id: str):
-        session = app.state.participants.get(session_id)
-        if session is None:
-            raise HTTPException(status_code=404, detail="Unknown participant session.")
-        session.revoked = True
-        return summarize(session)
-
-    # --- Participant sessions: participant side (link token only; no cookie, no configuration) --------------------
-
-    def participant_view(session: ParticipantSession) -> ParticipantView:
-        scenario = session.configuration.scenario
-        return ParticipantView(status=session.status(), scenarioName=scenario.name, customerBrief=scenario.customerBrief,
-                               privateCustomerBackground=scenario.privateCustomerBackground, targetDelayMs=session.compilation.runtime.targetDelayMs,
-                               remainingMessages=max(0, session.max_messages - session.customer_turns),
-                               messages=[ParticipantMessage(id=m.id, role=m.role, content=m.content, createdAt=m.createdAt) for m in session.messages])
-
-    def participant_session_for(token: str) -> ParticipantSession:
-        session = app.state.participants.by_link_token(token) if 16 <= len(token) <= 200 else None
-        if session is None or session.status() == "revoked":
-            raise HTTPException(status_code=404, detail="This participant link is not valid. Ask the researcher for a new link.")
-        return session
-
-    @app.get("/api/participant/{token}", response_model=ParticipantView, response_model_exclude_unset=True)
-    async def participant_session_view(token: str):
-        return participant_view(participant_session_for(token))
-
-    @app.post("/api/participant/{token}/chat", response_model=ParticipantChatResponse, response_model_exclude_unset=True)
-    async def participant_chat(token: str, body: ParticipantChatRequest):
-        session = participant_session_for(token)
-        status = session.status()
-        if status == "expired":
-            raise HTTPException(status_code=410, detail="This participant link has expired. Ask the researcher for a new link.")
-        if status == "complete":
-            raise HTTPException(status_code=409, detail="This conversation has reached its message limit.")
-        if session.busy:
-            raise HTTPException(status_code=409, detail="A reply is still being generated. Wait for it before sending another message.")
-        history = [HistoryMessage(role=m.role, content=m.content) for m in session.messages]
-        check_history(history, body.message)
-        session.busy = True
+    @app.get("/api/scenarios", response_model=list[Scenario], response_model_exclude_unset=True, dependencies=[researcher])
+    async def scenarios():
         try:
-            result, latency = await generate(client_key=f"participant:{session.id}", requested_model=session.requested_model,
-                                             instructions=session.compilation.prompt, history=history, message=body.message)
-        except HTTPException as error:
-            if error.status_code in {503, 409}:  # Configuration details are for researchers, not participants.
-                raise HTTPException(status_code=error.status_code, detail="The assistant is not available right now. Please tell the researcher.") from None
-            raise
-        finally:
-            session.busy = False
-        now = _iso(datetime.now(timezone.utc))
-        session.messages.append(ParticipantMessage(id=str(uuid4()), role="user", content=body.message, createdAt=now))
-        reply = ParticipantMessage(id=str(uuid4()), role="assistant", content=result.text, createdAt=_iso(datetime.now(timezone.utc)),
-                                   actualModel=result.actual_model, modelLatencyMs=latency)
-        session.messages.append(reply)
-        # Participants never receive model identity or latency; strip them from the reply they see.
-        return ParticipantChatResponse(reply=ParticipantMessage(id=reply.id, role="assistant", content=reply.content, createdAt=reply.createdAt),
-                                       remainingMessages=max(0, session.max_messages - session.customer_turns))
+            return load_scenarios()
+        except (OSError, ValidationError, ValueError):
+            raise HTTPException(status_code=500, detail="Scenarios could not be loaded.") from None
 
-    # --- Static frontend -------------------------------------------------------------------------------------------
+###########################################################
 
-    static_dir = app.state.settings.static_dir
-    if static_dir is not None:
-        # Single-service deployment: the API also serves the built frontend. API routes above take precedence;
-        # every other path returns index.html so client routes such as /participant/<token> survive a refresh.
-        root = static_dir.resolve()
-        if (root / "assets").is_dir():
-            app.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
 
-        @app.get("/{path:path}", include_in_schema=False)
-        async def frontend(path: str):
-            if path == "api" or path.startswith("api/"):
-                raise HTTPException(status_code=404, detail="Unknown API route.")
-            candidate = (root / path).resolve() if path else root
-            if path and candidate.is_file() and candidate.is_relative_to(root):
-                return FileResponse(candidate)
-            return HTMLResponse((root / "index.html").read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+
+    frontend_dist = BACKEND_ROOT.parent / "frontend" / "dist"
+    if frontend_dist.is_dir():
+        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
 
     return app
+
 
 
 app = create_app()

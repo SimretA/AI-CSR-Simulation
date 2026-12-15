@@ -1,0 +1,91 @@
+.main-interface {
+  display: grid;
+  grid-template-columns: var(--left-width) auto minmax(0, 1fr);
+  gap: 0.5rem;
+  height: 86vh;
+  padding: 1rem;
+}
+
+.main-interface-right {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.main-interface-chat {
+  flex: 1 1 80%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  overflow: hidden;
+}
+
+.main-interface-reasoning {
+  flex: 0 0 20%;
+  min-height: 7rem;
+  max-height: 20%;
+  padding: 0 1rem 1rem;
+  overflow: hidden;
+}
+
+.main-interface-pane {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: auto;
+}
+
+.main-interface-right.main-interface-pane {
+  padding: 0;
+  overflow: hidden;
+}
+
+.main-interface-participant-id {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.main-interface-subsection + .main-interface-subsection {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #ddd;
+}
+
+.main-interface-subsection h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.main-interface-subsection p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.main-interface-goals {
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.5;
+}
+
+.main-interface-goals li + li {
+  margin-top: 0.4rem;
+}
+
+.main-interface-failure + .main-interface-failure {
+  margin-top: 1rem;
+}
+
+.main-interface-failure h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.main-interface-failure p {
+  white-space: pre-wrap;
+  font-size: 1rem;
+}

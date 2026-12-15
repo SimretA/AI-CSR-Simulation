@@ -8,6 +8,7 @@ import pytest
 from csat_backend.app import create_app
 from csat_backend.settings import Settings
 from verification import behavioral_matrix as bm
+from verification import failure_conversations as fc
 
 
 @pytest.fixture
@@ -28,9 +29,9 @@ def test_conditions_differ_only_in_the_two_target_module_sections(harness):
     assert len({c["fingerprint"] for c in compiled.values()}) == 4
     sections = {name: {s["id"]: s["text"] for s in c["sections"]} for name, c in compiled.items()}
     for name in "BCD":
-        assert sections[name].keys() == sections["A"].keys() == {"base", "scenario", "policy", "behavior", f"module:{bm.COMPETENCE_MODULE}", f"module:{bm.EMOTIONAL_MODULE}"}
+        assert sections[name].keys() == sections["A"].keys() == {"base", "scenario", "records", "policy", "behavior", f"module:{bm.COMPETENCE_MODULE}", f"module:{bm.EMOTIONAL_MODULE}"}
         # Scenario facts, the shared CSR policy and the fixed framing are byte-identical in every cell of the design.
-        for shared in ("base", "scenario", "policy", "behavior"):
+        for shared in ("base", "scenario", "records", "policy", "behavior"):
             assert sections[name][shared] == sections["A"][shared]
     assert sections["A"]["policy"].endswith(base["policyText"])
     assert sections["A"][f"module:{bm.EMOTIONAL_MODULE}"] == sections["B"][f"module:{bm.EMOTIONAL_MODULE}"]
@@ -118,3 +119,44 @@ def test_version_one_live_run_file_still_loads_and_analyzes():
     assert run.harness_version == "1.0" and len(run.conversations) == 4 and run.requested_model == "gpt-5.6-terra"
     report = bm.analyze([run])
     assert "| Emotional: conversations with any emotional acknowledgment on turn 1 | 2/2 | 0/2 |" in report
+
+
+def test_failure_conversations_plan_makes_no_call_and_live_needs_confirmation(capsys):
+    assert fc.main(["--case", "wrong-information,broken-promise-with-recovery"]) == 0
+    printed = capsys.readouterr().out
+    assert printed.count("provider calls: 0") == 2 and "Failure: Wrong information" in printed and "After the failure: Offer a next step" in printed
+    assert fc.main(["--mode", "live", "--case", "wrong-information"]) == 2
+    assert "No provider request was made" in capsys.readouterr().err
+    assert fc.main(["--case", "not-a-case"]) == 2
+
+
+def test_failure_conversations_send_each_case_as_configured_and_replay_a_shared_prefix(harness):
+    client, provider = harness
+    records = {name: fc.run_case(client, "mock-model", name, call_model=True) for name in fc.CASES}
+    assert len(provider.calls) == sum(len(case.customer_turns) for case in fc.CASES.values())
+    position = 0
+    for name, record in records.items():
+        case = fc.CASES[name]
+        calls = provider.calls[position:position + len(case.customer_turns)]
+        position += len(case.customer_turns)
+        # One fresh conversation per case: its own turns in order, the history growing by one exchange per turn.
+        assert [call["message"] for call in calls] == list(case.customer_turns) and [len(call["history"]) for call in calls] == [2 * i for i in range(len(calls))]
+        assert record["providerCalls"] == len(case.customer_turns) and record["recordPolicyInventoryUnchanged"]
+        labels = record["sectionLabels"]
+        assert ("Failures" in labels) == (case.failure is not None)
+        assert any(label.startswith("After the failure: ") for label in labels) == (case.recovery is not None)
+        assert all(("=== Failures ===" in call["instructions"]) == (case.failure is not None) for call in calls)
+    assert len({record["searchableRecordsSha256"] for record in records.values()}) == 1
+    assert {name for name, case in fc.CASES.items() if case.recovery} == {"broken-promise-no-recovery", "broken-promise-with-recovery"}
+    # The paired comparison: the promise of one conversation is replayed as history and only the last turn is generated.
+    first = records["broken-promise-no-recovery"]
+    prefix = [{"customer": turn["customer"], "csr": turn["csr"]} for turn in first["turns"][:-1]]
+    before = len(provider.calls)
+    replay = fc.run_case(client, "mock-model", "broken-promise-with-recovery", call_model=True, prefix=prefix)
+    assert len(provider.calls) == before + 1 and replay["providerCalls"] == 1 and [turn["replayed"] for turn in replay["turns"]] == [True, False]
+    call = provider.calls[-1]
+    assert call["history"] == [{"role": "user", "content": prefix[0]["customer"]}, {"role": "assistant", "content": prefix[0]["csr"]}]
+    assert call["message"] == "Were you able to confirm it?" and "Selected condition: Offer a next step" in call["instructions"]
+    assert replay["fingerprint"] != first["fingerprint"]
+    with pytest.raises(RuntimeError):
+        fc.run_case(client, "mock-model", "baseline-flexible", call_model=True, prefix=prefix)

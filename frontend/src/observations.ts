@@ -1,5 +1,5 @@
 import type { Conversation } from './types';
-import { newId, policyStatus } from './configuration';
+import { activeConditions, conditionLabel, newId, policyStatus } from './configuration';
 /** Researcher observation records: browser-local, separate from conversations, exported as CSV or JSON. */
 export const OBSERVATIONS_KEY='csat-prompt-stack:observations:v1';
 export type ManipulationSuccess='Yes'|'Partial'|'No'|'Unclear';
@@ -15,10 +15,11 @@ const condition=(conversation:Conversation,moduleId:string)=>{
  if(!module.enabled)return 'Disabled';
  return module.options.find(o=>o.key===module.selectedOption)?.label??module.selectedOption;
 };
-/** Every enabled module with its selected condition, in prompt order, so any module (not only the two original columns) is recorded. */
+/** Every enabled module with its selected condition, in prompt order, so any module (not only the two original columns) is recorded.
+ *  A scripted failure and what follows it are recorded the same way, after the modules. */
 export function enabledConditions(conversation:Conversation):string {
- const enabled=[...conversation.configuration.modules].filter(m=>m.enabled).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
- return enabled.length?enabled.map(m=>m.name+': '+(m.options.find(o=>o.key===m.selectedOption)?.label??m.selectedOption)).join('; '):'All behavioral modules disabled';
+ const enabled=activeConditions(conversation.configuration);
+ return enabled.length?enabled.map(conditionLabel).join('; '):'All behavioral modules disabled';
 }
 export function prefill(conversation:Conversation,sequence:number):Observation {
  const lastReply=[...conversation.messages].reverse().find(m=>m.role==='assistant'&&m.actualModel);
