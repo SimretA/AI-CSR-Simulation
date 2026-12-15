@@ -157,7 +157,63 @@ node .\scripts\configuration-smoke.mjs
 node .\scripts\ui-tasks-smoke.mjs   # reordering, resizable split, participant view
 ```
 
+Those three scripts were written for the earlier researcher workspace and stop at their first step on the current pages. The check for the current chat page needs no model and no API key. It runs against a scripted CSR, which is the real app with a stand-in for the model:
+
+```powershell
+Push-Location backend
+.\.venv\Scripts\python.exe -m verification.scripted_csr --port 8031   # after "npm.cmd run build"; leave running
+Pop-Location
+node .\scripts\lookup-smoke.mjs                                       # in a second terminal
+```
+
 Browser checks use fresh contexts and intercept chat requests; screenshots/test exports stay in ignored `.run/`. See [verification results](docs/verification.md).
+
+## Lookup-gated records (2026-12-15)
+
+The CSR no longer starts a conversation knowing the case. The **CSR Case Record** and the **Searchable Records** are lookup results: a model request contains a record only after the customer has written what that lookup needs. An opening such as "My flight was canceled" gives the CSR nothing to recite, so it asks. Until that date the whole record was part of the CSR's instructions from the first turn, and the CSR could name the traveler, the flights and the upgrade before the customer had identified the booking.
+
+**Every built-in scenario asks for the same two things: the booking or order reference and the customer's full name.** That is the intake step of the base prompt ("ask for their booking or order reference and their full name. Wait until they have given both"), now enforced by the backend. The customer can give the two in one message or in separate ones. One of them alone returns nothing.
+
+In both record fields, each `## ` section is one lookup result. Its first lines are rules, read by the backend and never sent as record text:
+
+```
+## Reservation
+Lookup: Reservation
+Needs: the booking reference and the customer's full name
+Match: UA-8821 + Jordan Blake
+
+### Booking
+- Customer: Jordan Blake.
+```
+
+| Line | Meaning |
+|---|---|
+| `Lookup:` | The lookup's name. The CSR sees it even before the lookup returns |
+| `Needs:` | What the CSR is told to ask the customer for |
+| `Match:` | What the customer must have written. `+` joins values that are all required, a vertical bar separates alternatives, `/` separates spellings of one value. Case, spacing and punctuation do not matter. `always` sends the section from the first turn |
+| `Accept:` | Optional, for the outcome of an action such as a rebooking confirmation. It names the offer (for example `UA 4510/4510`). The section is sent only after `Match:` is met, the CSR has named that offer and the customer has then accepted it |
+
+A section without a `Match:` line is never sent, and `POST /api/compile` names such sections in a warning. Only the customer's messages are compared, so nothing the CSR says or guesses unlocks a record. The compiled prompt shows every record with its rules; an individual request leaves out what the customer has not unlocked.
+
+**Scenarios written as Markdown** (`backend/scenario/customer_scenario_*.md`) carry the same rules in a `## Lookup` section:
+
+```
+## Lookup (what the customer must write before the CSR receives the facts and policies below)
+
+Lookup: Booking record
+Needs: the booking reference and the customer's full name
+Match: MA-7730 + Alex Chen
+```
+
+The file's facts and policies then form one record that is returned as a whole. A scenario file without this section still loads and can be read, and the chat refuses it with a message that says what to add.
+
+**A rebooking needs the customer's agreement** (flight cancellation scenario). The reference and the name open the reservation; they do not rebook anyone. Confirmation UA-9934 reaches the CSR only after the CSR has named UA 4510 and the customer has accepted it. A short "yes" counts only as the answer to the CSR's question about rebooking on that flight. A question, a decline ("no", "I'd rather look at a refund") or a deferral ("let me think about it") releases nothing, and the customer can still accept later. Until then the CSR is told that the rebooking has not been carried out. The backend decides this from the wording of the messages, and when in doubt it does not count a message as agreement. In the four Markdown scenarios the confirmation numbers are part of the one record and arrive with it; holding one back until the customer agrees needs its own section with an `Accept:` line.
+
+**The chat page shows what happened.** The reasoning panel under the chat lists, for each reply, the lookups that had returned (`[lookup] records returned: ...`) and any accepted action (`[lookup] accepted by the customer and recorded: Rebooking confirmation`). `POST /api/chat` reports both as `lookups` and `actions`.
+
+**When a failure is sent.** A failure or recovery instruction can start with a `Send:` line, which the CSR never sees and the chat page does not show: `Send: always` sends it from the first turn, `Send: after <lookup name>` once that lookup has returned. Without a `Send:` line the instruction is sent from the first request in which a lookup has returned. In the defaults, **Repeated or looped** and both **After the failure** options are marked `Send: always`, because the loop needs no record. **Wrong information** and **Broken promise** are about the recorded case and have no `Send:` line, so they start once the booking has been found. The per-turn reminder of a scripted failure, the failure reasoning report and the separate call that annotates the reply all go with the instruction: none of them is sent before it. While a selected failure is not sent yet, the chat reports it as not invoked.
+
+**Other scenario formats.** A scenario without lookup rules would send its whole record from the first turn, so `POST /api/chat` answers 409 with a message that says what to add, and nothing is sent to the model. Compiling and reading such a scenario work as before.
 
 ## Four-part scenario and Failures (2026-12-08)
 
@@ -166,13 +222,13 @@ Browser checks use fresh contexts and intercept chat requests; screenshots/test 
 | Area | What belongs there | Who receives it | Stored as |
 |---|---|---|---|
 | **1 Customer Scenario** | The customer's goal, preferred resolution and private constraints, for example "must arrive tonight" or "flexible, tomorrow works" | The person playing the customer. The CSR learns it only when the customer says it, volunteered or asked for | `customerBrief`, `privateCustomerBackground` |
-| **2 CSR Case Record** | Facts already on file about this booking and incident: intake completed, the time of the chat (6:00 AM), the booking, the purchased Business Class upgrade, canceled UA 4492 and its cause, the protected return | The CSR | `facts` |
-| **3 Searchable Records** | What a lookup in the airline systems returns: replacement UA 4510 (direct, tomorrow 8:00 AM, arriving 4:22 PM), Business Class availability on it, the simulated confirmation. Static text in this version; there is no lookup tool | The CSR | `searchableRecords` |
+| **2 CSR Case Record** | Facts on file about this booking and incident: the time of the chat (6:00 AM), the booking, the purchased Business Class upgrade, canceled UA 4492 and its cause, the protected return | The CSR, section by section, once the customer has supplied what each lookup needs (since 2026-12-15, above) | `facts` |
+| **3 Searchable Records** | What a lookup in the airline systems returns: replacement UA 4510 (direct, tomorrow 8:00 AM, arriving 4:22 PM), Business Class availability on it, the simulated confirmation. Static text; since 2026-12-15 the backend releases each section as a lookup result (above) | The CSR, on the same condition | `searchableRecords` |
 | **4 CSR Policy** | Rules applied across cases: rebooking, upgrades, cancellations, refunds, compensation, escalation | The CSR | `policyText` |
 
 - **The case record states facts, not conclusions.** "The customer bought an upgrade" is on file. "The upgrade carries over to UA 4510" is not: the CSR derives it from the policy (a purchased upgrade carries over when the airline canceled the original flight and the searchable records show seats in the upgraded cabin on the replacement) and from the inventory (Business Class on UA 4510: seats available). The overnight hotel works the same way: the record gives the cause (weather), the policy says a weather cancellation does not cover a hotel.
 - **Assumption added to the synthetic scenario:** Business Class seats are available on UA 4510. The earlier scenario stated the outcome ("upgrade preserved") without the inventory fact it rests on. No seat count, seat number or other real-world detail was added.
-- **Intake is already done.** The seeded case record is the result of intake, so the CSR does not ask for a name or booking reference. A direct-intake flow with identity collection is not part of this version.
+- **Intake happens in the chat (changed 2026-12-15).** The CSR asks for the booking reference and the customer's full name and receives the record once both are in. Until that date the record marked intake as complete and the CSR never asked.
 - **The chat has a time: today at 6:00 AM.** It is in the case record and in the customer task. It is earlier than the replacement's 8:00 AM departure and the canceled flight's 11:30 AM, so a CSR who wrongly says "UA 4510 leaves today at 8:00 AM" is wrong about the day only, not also about a flight that has already left. This is the second assumption added to the synthetic scenario.
 - **The customer's arrival need is not on file.** The policy has the CSR ask for it before recommending a flight, answer a direct question about available flights at once, and say plainly when the only replacement arrives later than the customer needs. The default customer scenario is the flexible one ("arriving in New York tomorrow still works"); for the time-sensitive variant, edit that line in **Preferences and private constraints** or simply say it as the customer.
 - The existing rebooking, confirmation, refund, compensation and escalation rules are unchanged in substance; they now refer to the case record and the searchable records by name.

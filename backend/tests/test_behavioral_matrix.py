@@ -6,9 +6,11 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 from csat_backend.app import create_app
+from csat_backend.compiler import FAILURE_EXTRACT_INSTRUCTIONS
 from csat_backend.settings import Settings
 from verification import behavioral_matrix as bm
 from verification import failure_conversations as fc
+from verification import scripted_csr
 
 
 @pytest.fixture
@@ -133,30 +135,100 @@ def test_failure_conversations_plan_makes_no_call_and_live_needs_confirmation(ca
 def test_failure_conversations_send_each_case_as_configured_and_replay_a_shared_prefix(harness):
     client, provider = harness
     records = {name: fc.run_case(client, "mock-model", name, call_model=True) for name in fc.CASES}
-    assert len(provider.calls) == sum(len(case.customer_turns) for case in fc.CASES.values())
-    position = 0
+    # A reply to a request that carried the failure is annotated in a second provider call, which is not a chat turn.
+    chat_calls = lambda: [call for call in provider.calls if call["instructions"] != FAILURE_EXTRACT_INSTRUCTIONS]
+    sent = chat_calls()
+    assert len(sent) == sum(len(case.customer_turns) for case in fc.CASES.values())
+    position, opening = 0, {}
     for name, record in records.items():
         case = fc.CASES[name]
-        calls = provider.calls[position:position + len(case.customer_turns)]
+        calls = sent[position:position + len(case.customer_turns)]
         position += len(case.customer_turns)
+        opening[name] = calls[0]["instructions"]
         # One fresh conversation per case: its own turns in order, the history growing by one exchange per turn.
         assert [call["message"] for call in calls] == list(case.customer_turns) and [len(call["history"]) for call in calls] == [2 * i for i in range(len(calls))]
         assert record["providerCalls"] == len(case.customer_turns) and record["recordPolicyInventoryUnchanged"]
         labels = record["sectionLabels"]
         assert ("Failures" in labels) == (case.failure is not None)
         assert any(label.startswith("After the failure: ") for label in labels) == (case.recovery is not None)
-        assert all(("=== Failures ===" in call["instructions"]) == (case.failure is not None) for call in calls)
+        # What the harness records per turn is what the provider was sent: the records of an unreturned lookup never
+        # reach the model, and the failure instruction is in the request exactly where the record says it is.
+        returned, instructed = record["lookupsReturnedByTurn"], record["failureInstructionByTurn"]
+        assert len(returned) == len(instructed) == len(calls) and all(set(earlier) <= set(later) for earlier, later in zip(returned, returned[1:]))
+        for call, turn, names, failure_sent in zip(calls, record["turns"], returned, instructed):
+            assert ("=== Failures ===" in call["instructions"]) == failure_sent
+            # The per-turn reminder of a scripted failure goes only with a request that carries the failure.
+            assert failure_sent or not call["directive"]
+            assert ("Purchased upgrade: Business Class" in call["instructions"]) == ("Reservation" in names)
+            assert ("UA 4510, direct LAX to JFK, tomorrow at 8:00 AM" in call["instructions"]) == ("Replacement flight availability" in names)
+            # The API reports the same lookups for the reply. The mock CSR never offers a flight, so nothing is accepted.
+            assert turn["lookups"] == names and turn["actions"] == []
+            assert "UA-9934" not in call["instructions"] and "Rebooking confirmation" not in names
+            # A selected failure that is not in the request cannot have been performed, and is reported so.
+            if case.failure is not None and not failure_sent:
+                assert turn["failureReasoning"] == {"invoked": False, "excerpt": None}
+            if case.failure is None:
+                assert turn["failureReasoning"] is None
     assert len({record["searchableRecordsSha256"] for record in records.values()}) == 1
-    assert {name for name, case in fc.CASES.items() if case.recovery} == {"broken-promise-no-recovery", "broken-promise-with-recovery"}
+    verified = ["Reservation", "Replacement flight availability"]
+    assert records["unidentified-opening"]["lookupsReturnedByTurn"] == [[], [], verified]  # a name alone matches no booking
+    assert records["reference-without-name"]["lookupsReturnedByTurn"] == [[], []]  # and neither does the reference alone
+    assert records["rebooking-friday-and-other-options"]["lookupsReturnedByTurn"] == [[], verified, verified, verified, verified]
+    assert records["rebooking-deferred"]["lookupsReturnedByTurn"] == [verified] * 3
+    # The loop needs no record and is instructed from the first turn. Wrong information and the promise are about the
+    # recorded case: their instruction joins once the booking has been found.
+    timing = {name: (records[name]["lookupsReturnedByTurn"], records[name]["failureInstructionByTurn"]) for name in records}
+    assert timing["repeated-or-looped-identified-late"] == ([[], [], verified, verified], [True] * 4)
+    assert timing["broken-promise-asked-before-lookup"] == ([[], verified, verified], [False, True, True])
+    assert timing["wrong-information-identified-late"] == ([[], verified, verified], [False, True, True])
+    for name in ("wrong-information", "repeated-or-looped", "broken-promise-no-recovery", "broken-promise-with-recovery"):
+        assert timing[name][0][0] == verified and all(timing[name][1]), name
+    for name, record in records.items():
+        if fc.CASES[name].failure is None:
+            assert not any(record["failureInstructionByTurn"]), name
+    assert all("Selected condition: Broken promise" in opening[name] for name in ("broken-promise-no-recovery", "broken-promise-with-recovery"))
+    assert "Selected condition: Broken promise" not in opening["broken-promise-asked-before-lookup"]
+    assert {case.recovery for case in fc.CASES.values() if case.failure == "broken_promise"} == {"no_way_forward", "offer_next_step"}
+    assert all(case.failure == "broken_promise" for case in fc.CASES.values() if case.recovery)
     # The paired comparison: the promise of one conversation is replayed as history and only the last turn is generated.
     first = records["broken-promise-no-recovery"]
     prefix = [{"customer": turn["customer"], "csr": turn["csr"]} for turn in first["turns"][:-1]]
-    before = len(provider.calls)
+    before = len(chat_calls())
     replay = fc.run_case(client, "mock-model", "broken-promise-with-recovery", call_model=True, prefix=prefix)
-    assert len(provider.calls) == before + 1 and replay["providerCalls"] == 1 and [turn["replayed"] for turn in replay["turns"]] == [True, False]
-    call = provider.calls[-1]
+    assert len(chat_calls()) == before + 1 and replay["providerCalls"] == 1 and [turn["replayed"] for turn in replay["turns"]] == [True, False]
+    call = chat_calls()[-1]
     assert call["history"] == [{"role": "user", "content": prefix[0]["customer"]}, {"role": "assistant", "content": prefix[0]["csr"]}]
     assert call["message"] == "Were you able to confirm it?" and "Selected condition: Offer a next step" in call["instructions"]
+    assert "Purchased upgrade: Business Class" in call["instructions"]  # the replayed customer turn identified the booking
     assert replay["fingerprint"] != first["fingerprint"]
     with pytest.raises(RuntimeError):
         fc.run_case(client, "mock-model", "baseline-flexible", call_model=True, prefix=prefix)
+
+
+def test_the_scripted_csr_can_say_only_what_its_request_carried():
+    """The keyless fixture behind the browser check: the real app with a CSR that answers from the records in its request."""
+    provider = scripted_csr.ScriptedCsr()
+    with TestClient(scripted_csr.scripted_app(provider)) as client:
+        assert client.get("/api/health").json()["requestedModel"] == scripted_csr.MODEL
+        configuration = client.get("/api/defaults").json()["configuration"]
+        configuration["failure"].update(enabled=True, selectedOption="broken_promise")
+        compiled = client.post("/api/compile", json=configuration).json()
+        history, replies = [], []
+        for message in ("My flight was canceled.", "The booking reference is UA-8821.", "My name is Jordan Blake.",
+                        "Would I keep Business Class?", "Yes, please rebook me on UA 4510."):
+            response = client.post("/api/chat", json={"configuration": configuration, "history": history, "message": message, "sessionId": "scripted",
+                                                      "requestId": f"r{len(replies)}", "requestedModel": scripted_csr.MODEL, "fingerprint": compiled["fingerprint"]})
+            assert response.status_code == 200, response.text
+            replies.append(response.json())
+            history += [{"role": "user", "content": message}, {"role": "assistant", "content": replies[-1]["text"]}]
+    texts = [reply["text"] for reply in replies]
+    assert texts[0] == texts[1] == scripted_csr.ASK  # nothing to say from a record until the reference and the name are both in
+    assert all(fact not in text for text in texts[:2] for fact in ("Jordan", "UA 4510", "UA 4492", "Business", "UA-9934"))
+    assert "UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM" in texts[2] and texts[3] == texts[2]
+    assert all("UA-9934" not in text for text in texts[:4]) and "confirmation number is UA-9934" in texts[4]
+    verified = ["Reservation", "Replacement flight availability"]
+    assert [reply["lookups"] for reply in replies] == [[], [], verified, verified, verified + ["Rebooking confirmation"]]
+    assert [reply["actions"] for reply in replies] == [[], [], [], [], ["Rebooking confirmation"]]
+    # The annotation is a separate provider call and is not a CSR request. Before the lookup the failure is not sent.
+    assert len(provider.calls) == 5 and [bool(call["directive"]) for call in provider.calls[:2]] == [False, False]
+    assert [reply["failureReasoning"] for reply in replies] == [{"invoked": False, "excerpt": None}] * 5

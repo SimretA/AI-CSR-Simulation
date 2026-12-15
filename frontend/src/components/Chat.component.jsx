@@ -203,6 +203,23 @@ export default function Chat({
         kind: "step",
         text: `CSR reply received · ${latency} · ${reply.actualModel ?? session.model ?? "model"}`,
       });
+      // What the backend put into the request behind this reply: the record sections returned for what the
+      // customer has written so far, and the outcomes of actions the customer has accepted.
+      if (Array.isArray(reply.lookups)) {
+        trace({
+          tag: "lookup",
+          text: reply.lookups.length
+            ? `records returned: ${reply.lookups.join(", ")}`
+            : "no record returned yet · the customer has not written what the lookup needs",
+        });
+      }
+      if (reply.actions?.length) {
+        trace({
+          tag: "lookup",
+          kind: "step",
+          text: `accepted by the customer and recorded: ${reply.actions.join(", ")}`,
+        });
+      }
       const reasoning = reply.failureReasoning;
       if (reasoning?.invoked && reasoning.excerpt) {
         trace({
@@ -211,6 +228,7 @@ export default function Chat({
           text: `invoked · excerpt: ${reasoning.excerpt}`,
         });
       } else if (reasoning && !reasoning.invoked) {
+        // Also reported while a failure about the recorded case is not sent yet: it waits for the first lookup.
         trace({
           tag: "failure",
           text: "not invoked this turn",

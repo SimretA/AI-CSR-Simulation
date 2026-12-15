@@ -110,8 +110,10 @@ class CsrPolicy(StrictModel):
 class Scenario(StrictModel):
     # Optional additions preserve the schema-1 historical snapshot format.
     # promptVersion 2 keeps the customer brief out of the CSR prompt. Version 3 additionally compiles the scenario as a
-    # CSR case record (facts) with the searchable records as a section of their own.
-    promptVersion: Literal[2, 3] | None = None
+    # CSR case record (facts) with the searchable records as a section of their own. Version 4 gates both: each "## "
+    # section is a lookup result that a model request receives only after the customer has supplied what its Match line
+    # names (see compiler.turn_request).
+    promptVersion: Literal[2, 3, 4] | None = None
     privateCustomerBackground: Text | None = None
     # Participant-facing booking/order summary (times, seats, refs). Never compiled into the CSR prompt.
     customerBooking: Text | None = None
@@ -169,9 +171,9 @@ class Configuration(StrictModel):
             raise ValueError("Enable only one response delay module.")
         if self.policyText is not None and self.scenario.csrPolicy is not None:
             raise ValueError("Use either policyText or the legacy scenario.csrPolicy, not both.")
-        newer = self.scenario.promptVersion == 3 or self.scenario.searchableRecords is not None or self.failure is not None or self.failureRecovery is not None
+        newer = self.scenario.promptVersion in (3, 4) or self.scenario.searchableRecords is not None or self.failure is not None or self.failureRecovery is not None
         if newer and self.policyText is None:
-            raise ValueError("Searchable records, failures and scenario promptVersion 3 need the unified policy (policyText).")
+            raise ValueError("Searchable records, failures and scenario promptVersion 3 or 4 need the unified policy (policyText).")
         for item in (self.failure, self.failureRecovery):
             if item is not None and item.kind != "prompt":
                 raise ValueError("Failure and recovery conditions are prompt instructions, not runtime settings.")
@@ -229,6 +231,10 @@ class ChatResponse(StrictModel):
     requestId: str
     # Present when a scripted failure is armed and the model returned a parseable reasoning trailer.
     failureReasoning: FailureReasoning | None = None
+    # What the request behind this reply held, by lookup name: the record sections returned so far for what the customer
+    # has written, and among them the outcomes of actions the customer has accepted (for example "Rebooking confirmation").
+    lookups: list[str] = []
+    actions: list[str] = []
 
 
 class Health(StrictModel):

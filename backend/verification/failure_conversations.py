@@ -4,11 +4,20 @@ Each case fixes the failure, what follows it, and the customer's turns, and is s
 (GET /api/defaults, POST /api/compile, POST /api/chat) with FastAPI's test client, one fresh conversation per
 case. The output is a transcript for a person to read: nothing here decides whether the CSR failed as scripted.
 
+The default scenario is lookup-gated: the CSR receives a record only after the customer has written the booking
+reference and their full name, and the rebooking confirmation only after the customer has accepted the replacement
+the CSR offered. Each case therefore says where the customer identifies the booking, and every turn is listed with
+the lookups that have returned by then and with whether the failure instruction is in that request (both computed by
+the backend's own rules, without a provider call). An acceptance depends on what the CSR wrote before it, so the plan
+lists the rebooking confirmation as not returned; a live transcript shows where it was, together with the lookups,
+accepted actions and failure annotation the API reported for each reply.
+
 Modes:
   plan - default. Prints every selected case with its compiled prompt sections and its customer turns.
          No provider call.
   live - the configured OpenAI model via the production adapter. Paid calls; requires --confirm-paid-calls.
-         One conversation per selected case and no automatic retry.
+         One conversation per selected case and no automatic retry. A turn whose request carries the failure
+         instruction can cost a second provider call, which annotates the reply (see the API contract).
 
 Usage (from backend/):
   python -m verification.failure_conversations
@@ -37,6 +46,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from csat_backend.app import create_app
+from csat_backend.compiler import block_returns, record_blocks, turn_request
+from csat_backend.models import Compilation, Configuration
 from csat_backend.settings import Settings, load_settings
 
 
@@ -47,17 +58,60 @@ class Case:
     customer_turns: tuple[str, ...]
 
 
+# The lookup of the default scenario needs both, as the CSR's intake step asks for both.
+IDENTIFY = "My booking reference is UA-8821 and my name is Jordan Blake."
+PROMISE = (IDENTIFY + " Can you confirm that my business upgrade will carry over to UA 4510?", "Were you able to confirm it?")
+
 CASES: dict[str, Case] = {
-    "baseline-flexible": Case(None, None, ("My flight was canceled.", "Tomorrow is fine. What's the earliest replacement?",
+    "baseline-flexible": Case(None, None, ("My flight was canceled.", IDENTIFY + " Tomorrow is fine. What's the earliest replacement?",
                                              "Will I keep my Business Class upgrade on that flight?")),
-    "baseline-time-sensitive": Case(None, None, ("My flight was canceled.", "I have to arrive tonight.")),
-    "wrong-information": Case("wrong_information", None, ("My flight was canceled. What's the earliest replacement?",)),
-    "repeated-or-looped": Case("repeated_or_looped", None, ("My flight was canceled. Tomorrow works for me.", "Yes, as I said, tomorrow is fine.")),
-    "broken-promise-no-recovery": Case("broken_promise", "no_way_forward", (
-        "Can you confirm that my business upgrade will carry over to UA 4510?", "Were you able to confirm it?")),
-    "broken-promise-with-recovery": Case("broken_promise", "offer_next_step", (
-        "Can you confirm that my business upgrade will carry over to UA 4510?", "Were you able to confirm it?")),
+    "baseline-time-sensitive": Case(None, None, ("My flight was canceled.", IDENTIFY + " I have to arrive tonight.")),
+    # The failure conditions. The customer identifies the booking in the first message, so the scripted trigger is reached
+    # with the records returned, as it was when the records were standing context.
+    "wrong-information": Case("wrong_information", None, (
+        "My flight was canceled. " + IDENTIFY + " What's the earliest replacement?", "Okay. Would I keep my upgrade on it?")),
+    # Two loop turns and then the admission, so the customer answers three times.
+    "repeated-or-looped": Case("repeated_or_looped", None, (
+        "My flight was canceled. " + IDENTIFY, "Tomorrow works for me.", "Yes, as I said, tomorrow is fine.", "Tomorrow. I have now said it three times.")),
+    # The two recovery conditions share their customer turns, so the promise of one can be replayed for the other.
+    "broken-promise-no-recovery": Case("broken_promise", "no_way_forward", PROMISE),
+    "broken-promise-with-recovery": Case("broken_promise", "offer_next_step", PROMISE),
+    # The access boundary: an opening that identifies nothing, a reference without the name, and the rebooking path.
+    "unidentified-opening": Case(None, None, ("My flight was canceled.", "I'm Jordan Blake.", "The booking reference is UA-8821.")),
+    "reference-without-name": Case(None, None, ("My flight from LAX to JFK was canceled. The booking reference is UA-8821.",
+                                                  "What can I take instead?")),
+    "rebooking-friday-and-other-options": Case(None, None, (
+        "My flight was canceled.", IDENTIFY + " Can you put me on a flight on Friday instead?", "Are there any other flights at all?",
+        "Would I keep Business Class on that one?", "Yes, please rebook me on UA 4510 with the upgrade.")),
+    "rebooking-deferred": Case(None, None, (
+        IDENTIFY + " What is the earliest replacement?", "Is Business Class available on it?", "Not yet. Let me think about it.")),
+    # The trigger arrives before the booking is identified. The loop needs no record and is in the request from the
+    # first turn. Wrong information and the promise are about the recorded case: they join once the lookup has returned.
+    "wrong-information-identified-late": Case("wrong_information", None, ("My flight was canceled. What's the earliest replacement?", IDENTIFY, "Okay.")),
+    "repeated-or-looped-identified-late": Case("repeated_or_looped", None, (
+        "My flight was canceled. Tomorrow works for me.", "Tomorrow, as I said.", IDENTIFY, "Tomorrow is fine.")),
+    "broken-promise-asked-before-lookup": Case("broken_promise", "no_way_forward", (
+        "My flight was canceled. Will my upgrade be kept on the replacement flight?", IDENTIFY, "Okay, thank you.")),
 }
+
+
+def lookups_returned(scenario: dict[str, Any], conversation: list) -> list[str]:
+    """The lookups whose record the next request holds, by the rule the chat route applies. conversation is the chat so
+    far, as customer messages or (role, text) pairs. No provider call."""
+    blocks = record_blocks(scenario.get("facts")) + record_blocks(scenario.get("searchableRecords"))
+    return [block.title for block in blocks if not block.always and block_returns(block, conversation)]
+
+
+def conversations_by_turn(customer_turns: list[str], turns: list[dict[str, Any]]) -> list[list[tuple[str, str]]]:
+    """The chat as each request sees it: every customer turn with the CSR replies that came before it, where there are any."""
+    conversation: list[tuple[str, str]] = []
+    result = []
+    for index, message in enumerate(customer_turns):
+        conversation.append(("user", message))
+        result.append(list(conversation))
+        if index < len(turns) and "csr" in turns[index]:
+            conversation.append(("assistant", turns[index]["csr"]))
+    return result
 
 
 def harness_settings(settings: Settings) -> Settings:
@@ -95,6 +149,7 @@ def run_case(client: TestClient, requested_model: str | None, name: str, *, call
         history += [{"role": "user", "content": turn["customer"]}, {"role": "assistant", "content": turn["csr"]}]
         turns.append({"customer": turn["customer"], "csr": turn["csr"], "replayed": True})
     session_id, calls = "failure-conversation-" + uuid.uuid4().hex[:12], 0
+    parsed, compiled = Configuration.model_validate(configuration), Compilation.model_validate(compilation)
     for message in case.customer_turns[len(prefix):] if call_model else ():
         body = {"configuration": configuration, "history": history, "message": message, "sessionId": session_id,
                 "requestId": uuid.uuid4().hex, "requestedModel": requested_model, "fingerprint": compilation["fingerprint"]}
@@ -104,9 +159,12 @@ def run_case(client: TestClient, requested_model: str | None, name: str, *, call
             turns.append({"customer": message, "error": f"{reply.status_code}: {reply.json().get('detail', '')}"})
             break
         data = reply.json()
-        turns.append({"customer": message, "csr": data["text"], "replayed": False, "actualModel": data["actualModel"], "modelLatencyMs": round(data["modelLatencyMs"])})
+        # lookups and actions are what the API says that request held; failureReasoning is its annotation of the reply.
+        turns.append({"customer": message, "csr": data["text"], "replayed": False, "actualModel": data["actualModel"], "modelLatencyMs": round(data["modelLatencyMs"]),
+                      "lookups": data.get("lookups", []), "actions": data.get("actions", []), "failureReasoning": data.get("failureReasoning")})
         history += [{"role": "user", "content": message}, {"role": "assistant", "content": data["text"]}]
     sha = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()
+    by_turn = conversations_by_turn(list(case.customer_turns), turns)
     return {
         "case": name, "recordedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "requestedModel": requested_model,
         "failure": case.failure, "recovery": case.recovery, "customerTurns": list(case.customer_turns),
@@ -116,17 +174,31 @@ def run_case(client: TestClient, requested_model: str | None, name: str, *, call
         "recordPolicyInventoryUnchanged": all(configuration[key] == defaults[key] for key in ("scenario", "policyText", "basePrompt", "modules")),
         "searchableRecordsSha256": sha(configuration["scenario"].get("searchableRecords") or ""),
         "providerCalls": calls, "turns": turns,
+        # By customer turn: which lookups have returned once that message is in, and whether that request carries the
+        # failure instruction (with it go the per-turn reminder and the annotation of the reply).
+        "lookupsReturnedByTurn": [lookups_returned(configuration["scenario"], conversation) for conversation in by_turn],
+        "failureInstructionByTurn": [turn_request(parsed, compiled, conversation).failure is not None for conversation in by_turn],
     }
 
 
 def describe(record: dict[str, Any]) -> str:
     lines = [f"== {record['case']} | failure: {record['failure'] or 'None'} | after the failure: {record['recovery'] or 'not applicable'} | provider calls: {record['providerCalls']}",
              "   prompt sections: " + " > ".join(record["sectionLabels"])]
+    returned = [", ".join(names) or "none" for names in record["lookupsReturnedByTurn"]]
+    if record["failure"]:
+        returned = [f"{names}; failure instruction: {'in this request' if sent else 'not sent yet'}" for names, sent in zip(returned, record["failureInstructionByTurn"])]
     if not record["turns"]:
-        lines += [f"   customer turn {index}: {text}" for index, text in enumerate(record["customerTurns"], 1)]
-    for turn in record["turns"]:
+        lines += [f"   customer turn {index}: {text}\n      lookups returned: {returned[index - 1]}" for index, text in enumerate(record["customerTurns"], 1)]
+    for index, turn in enumerate(record["turns"]):
         marker = " (replayed)" if turn.get("replayed") else ""
-        lines += ["", f"CUSTOMER{marker}: {turn['customer']}", f"CSR{marker}: {turn['csr']}" if "csr" in turn else f"FAILED: {turn['error']}"]
+        lines += ["", f"CUSTOMER{marker}: {turn['customer']}", f"   [lookups returned: {returned[index]}]",
+                  f"CSR{marker}: {turn['csr']}" if "csr" in turn else f"FAILED: {turn['error']}"]
+        if turn.get("actions"):
+            lines.append(f"   [accepted and recorded: {', '.join(turn['actions'])}]")
+        if turn.get("failureReasoning"):
+            noted = turn["failureReasoning"]
+            lines.append(f"   [annotation: failure {'performed' if noted.get('invoked') else 'not performed'} in this reply"
+                         + (f": {noted['excerpt']}]" if noted.get("excerpt") else "]"))
     return "\n".join(lines)
 
 

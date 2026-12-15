@@ -9,10 +9,13 @@ from csat_backend.provider import ProviderResult
 class FakeProvider:
     def __init__(self, error=None):
         self.calls = []
+        self.directives = []
         self.error = error
 
-    async def generate(self, *, model, instructions, history, message):
+    async def generate(self, *, model, instructions, history, message, directive=None):
+        # directive is the per-turn reminder the chat route adds for a scripted failure; None when the turn has none.
         self.calls.append((model, instructions, history, message))
+        self.directives.append(directive)
         if self.error:
             raise self.error
         return ProviderResult(text="Connect using the setup guide.", actual_model="fixture-actual")
@@ -36,6 +39,7 @@ def test_health_never_claims_provider_verification():
         assert client.get("/api/health").json() == {"status": "ok", "configured": False, "apiKeyPresent": False, "requestedModel": None, "providerVerified": False}
 
 
+@pytest.mark.usefixtures("lookup_gated")
 def test_preview_chat_use_same_compiler(configuration):
     provider = FakeProvider()
     with client_for(provider) as client:
@@ -49,11 +53,17 @@ def test_preview_chat_use_same_compiler(configuration):
     assert result["requestId"] == "request-test"
     assert result["actualModel"] == "fixture-actual"
     assert result["modelLatencyMs"] >= 0
-    assert provider.calls[0][1] == compilation["prompt"]
+    # The request is the preview section by section; the record section is sent without its lookup rule.
+    instructions = provider.calls[0][1]
+    for section in compilation["sections"]:
+        if section["id"] != "scenario":
+            assert f"=== {section['label']} ===\n{section['text']}" in instructions, section["id"]
+    assert "The status light is blue." in instructions and "Match:" not in instructions and "Match: always" in compilation["prompt"]
     assert provider.calls[0][0] == "fixture-requested"
     assert len(provider.calls[0][2]) == 2
 
 
+@pytest.mark.usefixtures("lookup_gated")
 def test_missing_credentials_still_allows_compile(configuration):
     with client_for(configured=False) as client:
         compilation = client.post("/api/compile", json=configuration)
@@ -87,6 +97,7 @@ def test_frozen_model_and_fingerprint_mismatch_prevents_provider_call(configurat
 
 
 @pytest.mark.parametrize("error,status", [(RuntimeError("sk-abcSECRETKEY123 provider body"), 502), (TimeoutError("secret timeout detail"), 504)])
+@pytest.mark.usefixtures("lookup_gated")
 def test_provider_errors_are_sanitized_without_retry(configuration, error, status):
     provider = FakeProvider(error)
     with client_for(provider) as client:

@@ -31,6 +31,12 @@ Your ask:
 - Item 2: Classic Faux-Leather Moto Jacket, size M, $64.00 — tracking “in transit” for three days
 - Prior promise: Thursday jacket delivery and a 10% credit (you have a screenshot)
 
+## Lookup (what the customer must write before the CSR receives the facts and policies below)
+
+Lookup: Order record
+Needs: the order number and the customer's full name
+Match: NW-30417 + Sam Rivera
+
 ## Facts available to the CSR
 
 Simulated order record for Sam Rivera, order NW-30417, placed six days ago, Prime-style free two-day shipping.
