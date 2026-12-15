@@ -9,6 +9,11 @@ import "./MainInterface.style.css";
 const findOption = (module, key) =>
   module.options.find((option) => option.key === key);
 
+// An instruction can start with a line that says when the backend sends it ("Send: always"). That line is a
+// timing rule and not part of what the CSR is told, so it is not shown.
+export const instructionText = (promptText) =>
+  (promptText ?? "").replace(/^[ \t]*Send:[^\n]*(\r?\n|$)/, "");
+
 export default function MainInterface({
   scenario,
   failureMode,
@@ -109,7 +114,7 @@ export default function MainInterface({
           {failureOption && (
             <div className="main-interface-failure">
               <h3>{failureOption.label}</h3>
-              <p>{failureOption.promptText}</p>
+              <p>{instructionText(failureOption.promptText)}</p>
             </div>
           )}
 
@@ -118,7 +123,7 @@ export default function MainInterface({
               <h3>
                 {failureModules.recovery.name}: {recoveryOption.label}
               </h3>
-              <p>{recoveryOption.promptText}</p>
+              <p>{instructionText(recoveryOption.promptText)}</p>
             </div>
           )}
         </section>

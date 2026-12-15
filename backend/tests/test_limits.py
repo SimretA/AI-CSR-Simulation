@@ -10,6 +10,9 @@ from csat_backend.provider import ProviderResult
 from csat_backend.settings import Settings
 from test_api import FakeProvider, chat_body
 
+# Chat requests are answered only for a lookup-gated configuration.
+pytestmark = pytest.mark.usefixtures("lookup_gated")
+
 
 class Clock:
     def __init__(self):

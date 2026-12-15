@@ -203,8 +203,8 @@ class MockProvider:
     def __init__(self):
         self.calls: list[dict[str, Any]] = []
 
-    async def generate(self, *, model, instructions, history, message):
-        self.calls.append({"model": model, "instructions": instructions, "history": [h.model_dump() for h in history], "message": message})
+    async def generate(self, *, model, instructions, history, message, directive=None):
+        self.calls.append({"model": model, "instructions": instructions, "history": [h.model_dump() for h in history], "message": message, "directive": directive})
         labels = []
         for module_name in ("Emotional language", "Competence language"):
             match = re.search(rf"Module: {module_name}.*?Selected condition: (\w+)", instructions, re.S)

@@ -35,6 +35,17 @@ def configuration():
 
 
 @pytest.fixture
+def lookup_gated(configuration):
+    """Turns the fixture above, in place, into the one format the chat route sends to a model: a single policy document
+    and lookup-gated records. The earlier format is still compiled and previewed; the chat route refuses it."""
+    scenario = configuration["scenario"]
+    configuration["policyText"] = scenario["policies"]
+    scenario.update(promptVersion=4, facts="## Device\nMatch: always\n\nThe status light is blue.", policies="",
+                    requiredInformation="", permittedAssistance="")
+    return configuration
+
+
+@pytest.fixture
 def runtime_module(configuration):
     module = copy.deepcopy(configuration["modules"][0])
     module.update(id="custom-delay", name="Delay", kind="runtime", order=1, selectedOption="pilot")

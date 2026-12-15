@@ -29,6 +29,12 @@ Your ask:
 - Received: One 2-pack only (four bulbs missing), three days ago
 - Seller: Messaged two days ago; no reply
 
+## Lookup (what the customer must write before the CSR receives the facts and policies below)
+
+Lookup: Order record
+Needs: the order number and the customer's full name
+Match: NW-30417 + Sam Rivera
+
 ## Facts available to the CSR
 
 Simulated order record for Sam Rivera, order NW-30417, placed five days ago with free two-day shipping.

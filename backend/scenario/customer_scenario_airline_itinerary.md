@@ -33,6 +33,12 @@ Your ask:
 - Paid: 25,000 miles per traveler, plus taxes
 - App status: Whole itinerary canceled yesterday; travel credit issued instead of removing Theo only
 
+## Lookup (what the customer must write before the CSR receives the facts and policies below)
+
+Lookup: Booking record
+Needs: the booking reference and the customer's full name
+Match: MA-7730 + Alex Chen
+
 ## Facts available to the CSR
 
 Simulated booking record for Alex Chen, Meridian Gold member, booking MA-7730, paid with 75,000 miles (25,000 per traveler) plus $16.80 in taxes ($5.60 per traveler).

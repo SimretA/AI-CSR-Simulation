@@ -15,8 +15,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from .compiler import (FAILURE_EXTRACT_INSTRUCTIONS, compile_configuration, failure_annotator_message, failure_option_text,
-                       parse_failure_annotator, split_failure_reasoning, turn_directive)
+from .compiler import (FAILURE_EXTRACT_INSTRUCTIONS, SetupRequired, compile_configuration, failure_annotator_message,
+                       parse_failure_annotator, split_failure_reasoning, turn_directive, turn_request)
 from .limits import ChatBudget
 from .models import (ChatMessage, ChatRequest, ChatResponse, Compilation, Configuration, Conversation, Defaults, ExportBundle,
                      FailureReasoning, Health, HistoryMessage, LoginRequest, ParticipantChatRequest, ParticipantChatResponse,
@@ -228,16 +228,30 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
         compilation = bounded_compilation(request.configuration)
         if request.fingerprint != compilation.fingerprint:
             raise HTTPException(status_code=409, detail="The configuration fingerprint does not match this snapshot. Start a new conversation.")
+        # What this request may hold is decided here, from the customer's own messages: a record section only once they
+        # satisfy its lookup rule, the outcome of an action only once the customer has accepted the offer, and the
+        # scripted failure from the turn its instruction is due. A scenario without lookup rules is refused before the
+        # provider is involved, whatever the client checked.
+        conversation = [(item.role, item.content) for item in request.history] + [("user", request.message)]
+        try:
+            turn = turn_request(request.configuration, compilation, conversation)
+        except SetupRequired as error:
+            raise HTTPException(status_code=409, detail=str(error)) from None
         result, latency = await generate(client_key=f"researcher:{request.sessionId}", requested_model=request.requestedModel,
-                                         instructions=compilation.prompt, history=request.history, message=request.message,
-                                         directive=turn_directive(request.configuration, request.history))
+                                         instructions=turn.instructions, history=request.history, message=request.message,
+                                         directive=turn_directive(request.configuration, request.history, turn.failure is not None))
         customer_text, reasoning = split_failure_reasoning(result.text)
         if not customer_text.strip():
             # Trailer-only or empty after strip: keep the raw text so the turn is not lost.
             customer_text, reasoning = result.text, None
         # CSR replies often omit the trailer because "do not disclose the study/script" wins. Annotate in a
         # separate call that is not under those instructions.
-        failure_text = failure_option_text(request.configuration)
+        # The annotator is given the failure as this request carried it, and only when the request carried it.
+        failure_text = turn.failure
+        armed = request.configuration.failure is not None and request.configuration.failure.enabled
+        if armed and failure_text is None:
+            # The failure is selected but not sent yet (its instruction waits for a lookup), so this reply cannot hold it.
+            reasoning = {"invoked": False, "excerpt": None}
         if reasoning is None and failure_text is not None:
             try:
                 annotated, annotate_ms = await generate(
@@ -259,6 +273,8 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
             sessionId=request.sessionId,
             requestId=request.requestId,
             failureReasoning=FailureReasoning(**reasoning) if reasoning else None,
+            lookups=turn.lookups,
+            actions=turn.actions,
         )
 
     @app.post("/api/validate-import", response_model=ExportBundle, response_model_exclude_unset=True, dependencies=[researcher])
@@ -273,18 +289,24 @@ def create_app(*, settings: Settings | None = None, provider: ModelProvider | No
 
 
 #####################API ENDPOINTS V2####################################################
+    def load_defaults() -> Defaults:
+        path = BACKEND_ROOT.parent / "shared" / "defaults.json"
+        return Defaults.model_validate_json(path.read_text(encoding="utf-8-sig"))
+
     @app.get("/api/defaults", response_model=Defaults, response_model_exclude_unset=True, dependencies=[researcher])
     async def defaults():
         try:
-            path = BACKEND_ROOT.parent / "shared" / "defaults.json"
-            return Defaults.model_validate_json(path.read_text(encoding="utf-8-sig"))
+            return load_defaults()
         except (OSError, ValidationError, ValueError):
             raise HTTPException(status_code=500, detail="Default configuration could not be loaded.") from None
 
     @app.get("/api/scenarios", response_model=list[Scenario], response_model_exclude_unset=True, dependencies=[researcher])
     async def scenarios():
+        """The scenarios written as Markdown, then the scenarios of the default configuration (the flight cancellation),
+        so that every built-in scenario can be chosen on the setup page. The first one stays the first Markdown file."""
         try:
-            return load_scenarios()
+            listed = load_scenarios()
+            return [*listed, *(scenario for scenario in load_defaults().scenarios if scenario.id not in {item.id for item in listed})]
         except (OSError, ValidationError, ValueError):
             raise HTTPException(status_code=500, detail="Scenarios could not be loaded.") from None
 

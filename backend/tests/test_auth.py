@@ -7,6 +7,9 @@ from csat_backend.security import COOKIE_NAME, sign_session, verify_session
 from csat_backend.settings import Settings, load_settings
 from test_api import FakeProvider, chat_body
 
+# Chat requests are answered only for a lookup-gated configuration.
+pytestmark = pytest.mark.usefixtures("lookup_gated")
+
 PASSWORD = "correct-horse-battery-staple-2026"
 PROTECTED_GETS = ["/api/health", "/api/defaults", "/api/limits", "/api/participant-sessions"]
 

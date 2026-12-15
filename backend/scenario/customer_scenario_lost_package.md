@@ -30,6 +30,12 @@ Your ask:
 - Tracking: “Delayed in transit” for three days
 - Prior promise: Thursday delivery and a 10% credit (you have a screenshot)
 
+## Lookup (what the customer must write before the CSR receives the facts and policies below)
+
+Lookup: Order record
+Needs: the order number and the customer's full name
+Match: NW-30522 + Sam Rivera
+
 ## Facts available to the CSR
 
 Simulated order record for Sam Rivera, order NW-30522, placed six days ago with free two-day shipping.
