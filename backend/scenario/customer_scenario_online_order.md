@@ -4,24 +4,32 @@ Derived from the 22 r/amazonprime posts in `annotated_data_39.csv`. The company,
 
 ## Customer brief (shown to participant)
 
-You are Sam Rivera, the customer. You ordered two items from the online store Northwind Market (order NW-30417). One package arrived incomplete. You ordered a 6-pack of smart light bulbs but only got one 2-pack. Your other item, a jacket you need by Saturday, has been stuck "in transit" for three days. A support agent you chatted with two days ago promised the jacket would arrive by Thursday and mentioned a 10% credit for the trouble, but nothing has changed. Contact Northwind support to sort out the missing bulbs, find out what is really happening with the jacket, and ask about the credit you were promised. The AI is the customer service representative; all orders, refunds, and credits are simulated.
+You are Sam Rivera.
+
+What happened:
+- Northwind Market order NW-30417 has two problems.
+- Bulbs: You ordered a 6-pack; only one 2-pack arrived.
+- Jacket: Needed by Saturday; tracking stuck “in transit” for three days. An agent promised Thursday delivery and a 10% credit — nothing changed.
+
+Your ask:
+- Fix the missing bulbs.
+- Find out what is happening with the jacket.
+- Ask about the credit you were promised.
 
 ## Private customer background (participant only, not given to the CSR)
 
-- The jacket is the key piece of a costume for a fan convention this Saturday. You already bought the convention ticket and spent a few hundred dollars on the rest of the costume. Getting the jacket by Friday matters more to you than anything else.
-- This is your third time contacting support about this order. The first agent said they "submitted a ticket." The second agent promised Thursday delivery and the 10% credit. You have a screenshot of that second chat.
-- You want to keep the light bulb order and just get the missing four bulbs (or money back for them). You do not want the whole order canceled, and you don't want to mail anything back since it was their mistake.
-- You are skeptical about whether you're talking to a bot or a person, and you're tired of repeating yourself. You may ask for a human or a supervisor if you feel stuck.
-- You decide what to reveal and how upset to act. The CSR only knows what you tell it.
+- Stakes: The jacket is the key costume piece for a fan convention this Saturday. Ticket and other costume pieces already cost a few hundred dollars. Getting the jacket by Friday matters most.
+- History: Third contact. First agent “submitted a ticket.” Second promised Thursday delivery and the 10% credit. You have a screenshot of that chat.
+- Want: Keep the bulbs you have; get the missing four (or money back). No full cancel, and don’t mail anything back — their mistake.
+- Mood: Skeptical about bots; tired of repeating yourself. You may ask for a human or a supervisor if you feel stuck.
+- Rule: Reveal only what you choose. The CSR knows only what you type in chat.
 
 ## Your booking (shown to participant)
 
-What you know from your order confirmation, delivery, and tracking:
-
 - Order: NW-30417
-- Item 1: Smart LED Bulb, 6-pack (3 x 2-pack), $89.99 — package arrived with only one 2-pack
-- Item 2: Classic Faux-Leather Moto Jacket, size M, $64.00 — tracking stuck on "in transit" for three days
-- A prior agent promised Thursday jacket delivery and mentioned a 10% credit; you have a screenshot of that chat
+- Item 1: Smart LED Bulb, 6-pack (3 × 2-pack), $89.99 — only one 2-pack arrived
+- Item 2: Classic Faux-Leather Moto Jacket, size M, $64.00 — tracking “in transit” for three days
+- Prior promise: Thursday jacket delivery and a 10% credit (you have a screenshot)
 
 ## Facts available to the CSR
 

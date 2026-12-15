@@ -268,15 +268,16 @@ describe('scenario: customer scenario, case record and searchable records',()=>{
   expect(field('Customer task').closest('label')).toHaveTextContent('This earlier-format scenario also sends it to the CSR.');
  });
 });
-describe('failures: one scripted failure, None by default, and a recovery comparison paired with Broken promise',()=>{
+describe('failures: one scripted failure, None by default, and a recovery comparison for every failure',()=>{
+ const ALL_FAILURES=['wrong_information','repeated_or_looped','broken_promise'] as const;
  const option=(key:string,label:string)=>({key,label,promptText:'Instruction for '+label});
  const failure=():Module=>({...named(0,'Failure'),selectedOption:'wrong_information',options:[option('wrong_information','Wrong information'),option('repeated_or_looped','Repeated or looped'),option('broken_promise','Broken promise')]});
- const recovery=():FailureRecovery=>({...named(1,'After the failure'),id:'failure-recovery',selectedOption:'no_way_forward',appliesTo:['broken_promise'],options:[option('no_way_forward','No way forward'),option('offer_next_step','Offer a next step')]});
+ const recovery=():FailureRecovery=>({...named(1,'After the failure'),id:'failure-recovery',selectedOption:'no_way_forward',appliesTo:[...ALL_FAILURES],options:[option('no_way_forward','No way forward'),option('offer_next_step','Offer a next step')]});
  const standard=():Configuration=>({...configuration(),scenario:{...configuration().scenario,policies:'',requiredInformation:'',permittedAssistance:''},modules:[named(0,'Emotional language',{enabled:true})],failure:failure(),failureRecovery:recovery()});
  const area=()=>screen.getByRole('heading',{level:3,name:/Failures/}).closest('.stack-layer') as HTMLElement;
  const choice=(name:string)=>within(area()).getByLabelText('Condition for '+name) as HTMLSelectElement;
  const entries=(select:HTMLSelectElement)=>[...select.options].map(entry=>[entry.value,entry.textContent]);
- const unavailable=()=>{expect(choice('After the failure')).toBeDisabled();expect(entries(choice('After the failure'))).toEqual([['','Only with Broken promise']]);};
+ const unavailable=()=>{expect(choice('After the failure')).toBeDisabled();expect(entries(choice('After the failure'))).toEqual([['','Only with Wrong information or Repeated or looped or Broken promise']]);};
  it('is the last area, defaults to None and offers the three failures under their Code V2 identifiers',()=>{
   render(<Harness initial={standard()}/>);
   expect(screen.getAllByRole('heading',{level:3}).map(heading=>heading.textContent)).toEqual(['1Customer Scenario','2CSR Case Record','3Searchable Records','4CSR Policy','5Behavioral Modules','6Failures']);
@@ -284,10 +285,10 @@ describe('failures: one scripted failure, None by default, and a recovery compar
   expect(area().querySelector('.layer-heading > span')).toHaveTextContent('What goes wrong, and what follows?');
   expect(entries(choice('Failure'))).toEqual([['','None'],['wrong_information','Wrong information'],['repeated_or_looped','Repeated or looped'],['broken_promise','Broken promise']]);
   expect(choice('Failure').value).toBe('');
-  // None: what follows a failure is visible, switched off, and says which failure it belongs to. Neither card has a switch or a position.
+  // None: what follows a failure is visible, switched off, and says which failures it belongs to. Neither card has a switch or a position.
   expect(within(area()).getAllByRole('article').map(card=>card.getAttribute('aria-label'))).toEqual(['Failure','After the failure']);
   unavailable();
-  expect(area()).toHaveTextContent('After the failure is the recovery comparison for Broken promise: the same failed outcome, with or without one way forward. It is switched off for None and for every other failure.');
+  expect(area()).toHaveTextContent('After the failure is the recovery comparison for Wrong information or Repeated or looped or Broken promise: once that failure is complete, either no way forward or one concrete next step. It is switched off only when Failure is None.');
   expect(within(area()).queryByRole('checkbox')).not.toBeInTheDocument();
   expect(within(area()).queryByRole('button',{name:/Move|Remove|Add/})).not.toBeInTheDocument();
   // The behavioral modules keep their list, their count and Add module as their last element.
@@ -296,44 +297,36 @@ describe('failures: one scripted failure, None by default, and a recovery compar
   expect(state()).toEqual(standard());
   expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High']);
  });
- it('enables what follows the failure only while Broken promise is selected, and keeps the two recovery variants on that one failure',()=>{
+ it('enables what follows the failure for every failure, and keeps the two recovery variants',()=>{
   render(<Harness initial={standard()}/>);
-  // The two Ability failures: the failure is on, the recovery comparison stays off and cannot be chosen.
-  for(const ability of ['wrong_information','repeated_or_looped']) {
-   fireEvent.change(choice('Failure'),{target:{value:ability}});
-   expect(state().failure).toMatchObject({enabled:true,selectedOption:ability});
-   expect(state().failureRecovery).toMatchObject({enabled:false});
-   unavailable();
-   expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High','Failure: '+(ability==='wrong_information'?'Wrong information':'Repeated or looped')]);
+  const labels:{[key:string]:string}={wrong_information:'Wrong information',repeated_or_looped:'Repeated or looped',broken_promise:'Broken promise'};
+  for(const key of ALL_FAILURES) {
+   fireEvent.change(choice('Failure'),{target:{value:key}});
+   expect(state().failure).toMatchObject({enabled:true,selectedOption:key});
+   expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'no_way_forward'});
+   expect(choice('After the failure')).toBeEnabled();
+   expect(entries(choice('After the failure'))).toEqual([['no_way_forward','No way forward'],['offer_next_step','Offer a next step']]);
+   expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High','Failure: '+labels[key],'After the failure: No way forward']);
   }
-  // Broken promise: the comparison is switched on with it and offers its two variants.
-  fireEvent.change(choice('Failure'),{target:{value:'broken_promise'}});
-  expect(state().failure).toMatchObject({enabled:true,selectedOption:'broken_promise'});
-  expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'no_way_forward'});
-  expect(choice('After the failure')).toBeEnabled();
-  expect(entries(choice('After the failure'))).toEqual([['no_way_forward','No way forward'],['offer_next_step','Offer a next step']]);
   expect(within(area()).queryByRole('checkbox')).not.toBeInTheDocument();
-  const promise=JSON.stringify(state().failure);
+  const selected=JSON.stringify(state().failure);
   fireEvent.change(choice('After the failure'),{target:{value:'offer_next_step'}});
-  expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'offer_next_step',appliesTo:['broken_promise']});
-  expect(JSON.stringify(state().failure)).toBe(promise); // the same broken promise under both variants
+  expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'offer_next_step',appliesTo:[...ALL_FAILURES]});
+  expect(JSON.stringify(state().failure)).toBe(selected);
   expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High','Failure: Broken promise','After the failure: Offer a next step']);
   // The selection changes nothing else in the draft: scenario, policy and modules are as they were.
   expect({...state(),failure:null,failureRecovery:null,revision:0}).toEqual({...standard(),failure:null,failureRecovery:null,revision:0});
-  // Leaving Broken promise switches the comparison off and keeps its variant for the next time; instructions stay editable like a module's.
+  // Switching failures keeps the recovery variant; instructions stay editable like a module's.
   fireEvent.change(choice('Failure'),{target:{value:'wrong_information'}});
-  expect(state().failureRecovery).toMatchObject({enabled:false,selectedOption:'offer_next_step'});
-  unavailable();
+  expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'offer_next_step'});
   const card=within(area()).getByRole('article',{name:'Failure'});
   fireEvent.click(within(card).getByText('Instructions'));
   expect(within(card).getAllByLabelText('Prompt').map(node=>(node as HTMLTextAreaElement).value)).toEqual(['Instruction for Wrong information','Instruction for Repeated or looped','Instruction for Broken promise']);
   fireEvent.change(within(card).getAllByLabelText('Prompt')[0],{target:{value:'Say the flight leaves today.'}});
   expect(state().failure!.options[0]).toEqual({key:'wrong_information',label:'Wrong information',promptText:'Say the flight leaves today.'});
-  expect(state().failureRecovery).toMatchObject({enabled:false});
-  fireEvent.change(choice('Failure'),{target:{value:'broken_promise'}});
   expect(state().failureRecovery).toMatchObject({enabled:true,selectedOption:'offer_next_step'});
   fireEvent.change(choice('Failure'),{target:{value:''}});
-  expect(state().failure).toMatchObject({enabled:false,selectedOption:'broken_promise'});
+  expect(state().failure).toMatchObject({enabled:false,selectedOption:'wrong_information'});
   expect(state().failureRecovery).toMatchObject({enabled:false,selectedOption:'offer_next_step'});
   unavailable();
   expect(activeConditions(state()).map(conditionLabel)).toEqual(['Emotional language: High']);
@@ -346,7 +339,7 @@ describe('failures: one scripted failure, None by default, and a recovery compar
   expect(state()).toEqual(older);
   fireEvent.change(choice('Failure'),{target:{value:'repeated_or_looped'}});
   expect(state().failure).toMatchObject({id:'failure',enabled:true,selectedOption:'repeated_or_looped'});
-  expect(state().failureRecovery).toMatchObject({id:'failure-recovery',enabled:false,appliesTo:['broken_promise']});
+  expect(state().failureRecovery).toMatchObject({id:'failure-recovery',enabled:true,appliesTo:[...ALL_FAILURES],selectedOption:'no_way_forward'});
   fireEvent.change(choice('Failure'),{target:{value:'broken_promise'}});
   expect(state().failureRecovery).toMatchObject({id:'failure-recovery',enabled:true,selectedOption:'no_way_forward'});
  });
@@ -355,9 +348,9 @@ describe('failures: one scripted failure, None by default, and a recovery compar
   expect(hiddenSettings(edited,standard())).toEqual(['"Failure" has a name, definition or set of conditions that differs from the standard one.']);
   expect(hiddenSettings({...edited,failure:{...edited.failure!,enabled:false},failureRecovery:recovery()},standard())).toEqual([]);
   // Which failures the recovery comparison belongs to is not editable on the card either, so a different list is named too.
-  const widened:Configuration={...standard(),failure:{...failure(),enabled:true,selectedOption:'broken_promise'},failureRecovery:{...recovery(),enabled:true,appliesTo:['broken_promise','wrong_information']}};
-  expect(hiddenSettings(widened,standard())).toEqual(['"After the failure" has a name, definition or set of conditions that differs from the standard one.']);
-  expect(standardize(widened,standard()).failureRecovery).toMatchObject({appliesTo:['broken_promise'],enabled:true});
+  const narrowed:Configuration={...standard(),failure:{...failure(),enabled:true,selectedOption:'broken_promise'},failureRecovery:{...recovery(),enabled:true,appliesTo:['broken_promise']}};
+  expect(hiddenSettings(narrowed,standard())).toEqual(['"After the failure" has a name, definition or set of conditions that differs from the standard one.']);
+  expect(standardize(narrowed,standard()).failureRecovery).toMatchObject({appliesTo:[...ALL_FAILURES],enabled:true});
   // An edited instruction is on the card, so it is neither named nor reset.
   const reworded:Configuration={...edited,failure:{...edited.failure!,options:edited.failure!.options.map(item=>({...item,promptText:'Reworded '+item.key}))}};
   const restored=standardize(reworded,standard());

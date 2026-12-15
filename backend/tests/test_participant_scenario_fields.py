@@ -25,7 +25,7 @@ def test_participant_booking_and_private_background_stay_out_of_the_csr_prompt()
         compiled = client.post("/api/compile", json=config).json()
     prompt = compiled["prompt"]
     assert "sister's wedding" not in prompt
-    assert "What you know from your confirmation" not in prompt
+    assert "App status:" not in prompt
     assert "you may ask whether you're talking to a bot" not in prompt.lower()
     # CSR facts still include operational seat detail.
     assert "14A" in prompt and "23A and 23B are open" in prompt

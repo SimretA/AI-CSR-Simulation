@@ -2,7 +2,7 @@ export interface Source { title:string; authors?:string|null; year?:number|null;
 export interface Evidence { sources:Source[]; originalDefinition:string; originalMeasurement:string; adaptation:string; limitations:string; examplesAuthorCreated:boolean; localVerification:'pending'|'verified'|'not-applicable'; behavioralValidation:'not-validated'|'pilot-reviewed' }
 export interface Option { key:string; label:string; promptText?:string|null; runtime?:{targetDelayMs:number}|null }
 export interface Module { id:string; name:string; definition:string; scope:string; exclusions:string; applicability:string; kind:'prompt'|'runtime'; enabled:boolean; order:number; options:Option[]; selectedOption:string; revision:number; evidence:Evidence }
-/** What the CSR does after a scripted failure. appliesTo names the failure conditions (option keys) it is defined for; with any other failure it stays switched off. */
+/** What the CSR does after a scripted failure. appliesTo names the failure conditions (option keys) it is defined for. */
 export interface FailureRecovery extends Module { appliesTo:string[] }
 export interface PolicyEntry { id:string; title:string; text:string }
 /** Earlier topic-by-topic policy layer. Still read from saved configurations and snapshots; new drafts use Configuration.policyText. */

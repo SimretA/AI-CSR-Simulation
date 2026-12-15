@@ -4,23 +4,31 @@ Derived from the r/amazonprime posts in `annotated_data_39.csv`. The company, pe
 
 ## Customer brief (shown to participant)
 
-You are Sam Rivera, the customer. You ordered a jacket from the online store Northwind Market, order NW-30522, and you need it by Saturday. Its tracking has said "Delayed in transit" for three days. A support agent you chatted with two days ago promised it would arrive by Thursday and mentioned a 10% credit for the trouble, but nothing has changed. Contact Northwind support to find out what is really happening with the jacket, make sure you have it by Saturday, and ask about the credit you were promised. The AI is the customer service representative; all orders, refunds, and credits are simulated.
+You are Sam Rivera.
+
+What happened:
+- You ordered a jacket from Northwind Market (order NW-30522). You need it by Saturday.
+- Tracking has said “Delayed in transit” for three days.
+- Two days ago an agent promised Thursday delivery and mentioned a 10% credit. Nothing changed.
+
+Your ask:
+- Find out what is really happening with the jacket.
+- Make sure you have it by Saturday.
+- Ask about the credit you were promised.
 
 ## Private customer background (participant only, not given to the CSR)
 
-- The jacket is the key piece of a costume for a fan convention this Saturday. You already bought the convention ticket and spent a few hundred dollars on the rest of the costume. Getting the jacket by Friday matters more to you than a refund.
-- This is your third time contacting support about this order. The first agent said they "submitted a ticket." The second agent promised Thursday delivery and the 10% credit. You have a screenshot of that second chat.
-- You are tired of repeating yourself and don't trust new promises. You may ask whether you're talking to a bot or a person, or ask for a supervisor.
-- You decide what to reveal and how upset to act. The CSR only knows what you tell it.
+- Stakes: The jacket is the key piece of a costume for a fan convention this Saturday. Ticket and the rest of the costume already cost a few hundred dollars. Getting it by Friday matters more than a refund.
+- History: Third contact about this order. First agent “submitted a ticket.” Second promised Thursday delivery and the 10% credit. You have a screenshot of that second chat.
+- Mood: Tired of repeating yourself; don’t trust new promises. You may ask whether you're talking to a bot or a person, or ask for a supervisor.
+- Rule: Reveal only what you choose. The CSR knows only what you type in chat.
 
 ## Your booking (shown to participant)
 
-What you know from your order confirmation and tracking:
-
 - Order: NW-30522
 - Item: Classic Faux-Leather Moto Jacket, size M, $64.00
-- Tracking has said "Delayed in transit" for three days
-- A prior agent promised Thursday delivery and mentioned a 10% credit; you have a screenshot of that chat
+- Tracking: “Delayed in transit” for three days
+- Prior promise: Thursday delivery and a 10% credit (you have a screenshot)
 
 ## Facts available to the CSR
 

@@ -50,8 +50,8 @@ export default function ParticipantIntake({ onStart }) {
     <section className="participant-intake">
       <h2>Welcome</h2>
       <p className="participant-intake-intro">
-        Choose a failure mode to test, enter your participant ID, then start the
-        chat.
+        Choose a failure mode and what should happen after it, enter your
+        participant ID, then start the chat.
       </p>
 
       <label className="participant-intake-id">
@@ -101,6 +101,9 @@ export default function ParticipantIntake({ onStart }) {
           ))}
         </ul>
       </fieldset>
+
+      <br />
+      <br />
 
       {recoveryApplies && (
         <fieldset className="participant-intake-failures">

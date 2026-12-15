@@ -4,24 +4,30 @@ Derived from the r/amazonprime posts in `annotated_data_39.csv`. The company, pe
 
 ## Customer brief (shown to participant)
 
-You are Sam Rivera, the customer. You ordered a 6-pack of smart light bulbs (three 2-packs) from the online store Northwind Market, order NW-30417. The package arrived, but it only had one 2-pack inside, so four bulbs are missing. The bulbs are sold by a third-party seller, who hasn't answered your message. Contact Northwind support to get the missing bulbs or your money back for them. The AI is the customer service representative; all orders and refunds are simulated.
+You are Sam Rivera.
+
+What happened:
+- You ordered a 6-pack of smart light bulbs (three 2-packs) from Northwind Market — order NW-30417.
+- The package arrived with only one 2-pack (four bulbs missing).
+- A third-party seller hasn’t answered your message.
+
+Your ask:
+- Get the missing bulbs, or your money back for them.
 
 ## Private customer background (participant only, not given to the CSR)
 
-- The bulbs were expensive, and you took a screenshot of the listing showing it as a 6-pack. The shipping box is too small to have ever held three 2-packs.
-- This is your second time contacting support. The first time, a chatbot kept looping you through the same few options and told you to contact the seller.
-- You want to keep the two bulbs you got and just get the missing four (or money back for them). You do not want the whole order canceled or refunded, and you don't want to mail anything back since it was their mistake.
-- You are worried that a return or refund might go wrong and leave you with nothing. You may ask whether you're talking to a bot or a person, or ask for a human.
-- You decide what to reveal and how upset to act. The CSR only knows what you tell it.
+- Evidence: The bulbs were expensive. You have a screenshot of the 6-pack listing. The shipping box is too small to have held three 2-packs.
+- History: Second contact. A chatbot looped the same options and told you to contact the seller.
+- Want: Keep the two bulbs you received; get the missing four (or money back for them). No full cancel/refund, and don’t mail anything back — it was their mistake.
+- Mood: Worried a return/refund could leave you with nothing. You may ask whether you're talking to a bot or a person, or ask for a human.
+- Rule: Reveal only what you choose. The CSR knows only what you type in chat.
 
 ## Your booking (shown to participant)
 
-What you know from your order confirmation and delivery:
-
 - Order: NW-30417
-- Item: Smart LED Bulb, 6-pack (3 x 2-pack), $89.99, sold by BrightHome
-- Package arrived three days ago with only one 2-pack inside (four bulbs missing)
-- You messaged the seller two days ago and have not heard back
+- Item: Smart LED Bulb, 6-pack (3 × 2-pack), $89.99, sold by BrightHome
+- Received: One 2-pack only (four bulbs missing), three days ago
+- Seller: Messaged two days ago; no reply
 
 ## Facts available to the CSR
 

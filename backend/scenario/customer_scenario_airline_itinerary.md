@@ -4,26 +4,34 @@ Derived from the 16 r/unitedairlines posts in `annotated_data_39.csv`. The airli
 
 ## Customer brief (shown to participant)
 
-You are Alex Chen, the customer. You booked a round trip for three travelers (you, your partner Priya, and your son Theo) on Meridian Airlines with miles, booking MA-7730. Theo can no longer go, so yesterday you used the airline's text assistant to remove just him. You told it not to cancel the whole trip, but it canceled the entire itinerary anyway and gave you a travel credit instead. Contact Meridian support to get your and Priya's original flights and seats back at the original miles price, and to properly remove Theo.
+You are Alex Chen.
+
+What happened:
+
+- You booked a Meridian round trip for three (you, Priya, and Theo) with miles (booking MA-7730).
+- Theo can no longer go. Yesterday you asked Meridian’s customer support to remove only him.
+- You said not to cancel the trip but it canceled everyone and issued a travel credit.
+
+Your ask:
+
+- Talk to a new Customer Support Represntative to restore your and Priya’s original flights and seats at the original miles price.
+- Remove Theo correctly.
 
 ## Private customer background (participant only, not given to the CSR)
 
-- The trip is for your sister's wedding in Boston in three weeks. You booked months ago to get good seats and the low miles price.
-- When you checked the app this morning, the same flights now cost 37,500 miles per person instead of the 25,000 you paid. You will not pay more for a mistake the airline made.
-- You don't want a travel credit. You want the original flights back. If the CSR offers different flights, a partial fix, or a credit, you can refuse.
-- You have already spent about an hour on this, including a phone call that dropped while you were on hold. You are wary of the assistant changing anything else without asking, and you may ask whether you're talking to a bot or a person, or ask for a supervisor.
-- You decide what to reveal and how upset to act. The CSR only knows what you tell it.
+- Stakes: The trip is for your sister's wedding in Boston in three weeks. You booked early for good seats and the low miles rate.
+- Price: The same flights are now 37,500 miles each; you paid 25,000. You will not pay more for their mistake.
+- Won’t accept: A travel credit, different flights, or a partial fix. You want the original flights back.
+- Mood: You’ve already spent about an hour on this; a phone call dropped while you were on hold. You’re wary of more unwanted changes. You may ask whether you're talking to a bot or a person, or ask for a supervisor.
 
 ## Your booking (shown to participant)
 
-What you know from your confirmation and the airline app:
-
 - Booking reference: MA-7730
 - Travelers: Alex Chen, Priya Chen, Theo Chen
-- Outbound: MA 1182, SFO to BOS nonstop, three weeks from today, departing 7:15 AM. Your seats were 14A, 14B, 14C.
-- Return: MA 1195, BOS to SFO nonstop, five days later, departing 5:40 PM. Your seats were 22C, 22D, 22E.
-- Paid with miles: 25,000 per traveler, plus taxes
-- Yesterday the text assistant canceled the whole itinerary and issued a travel credit instead of removing only Theo
+- Outbound: MA 1182 · SFO → BOS · nonstop · in three weeks · 7:15 AM · seats 14A, 14B, 14C
+- Return: MA 1195 · BOS → SFO · nonstop · five days later · 5:40 PM · seats 22C, 22D, 22E
+- Paid: 25,000 miles per traveler, plus taxes
+- App status: Whole itinerary canceled yesterday; travel credit issued instead of removing Theo only
 
 ## Facts available to the CSR
 

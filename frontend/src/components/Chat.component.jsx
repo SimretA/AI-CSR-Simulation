@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api";
 import "./Chat.style.css";
 
-// Switches the scripted failure on for the selected option (off for None). What happens after the failure
-// is only switched on for the failures it is defined for.
+// Switches the scripted failure on for the selected option (off for None). Recovery follows any
+// failure listed in failureRecovery.appliesTo (all failures in the current defaults).
 function withFailureMode(configuration, { failure, afterFailure }) {
   const failureModule = configuration.failure;
   const recoveryModule = configuration.failureRecovery;
   if (!failureModule || !recoveryModule) return configuration;
+  const recoveryOn =
+    failure !== null && recoveryModule.appliesTo.includes(failure);
   return {
     ...configuration,
     failure: {
@@ -17,7 +19,7 @@ function withFailureMode(configuration, { failure, afterFailure }) {
     },
     failureRecovery: {
       ...recoveryModule,
-      enabled: recoveryModule.appliesTo.includes(failure),
+      enabled: recoveryOn,
       selectedOption: afterFailure ?? recoveryModule.selectedOption,
     },
   };

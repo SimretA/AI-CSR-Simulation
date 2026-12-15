@@ -1,0 +1,129 @@
+.roleplay-setup {
+  max-width: 44rem;
+  margin: 0 auto;
+  font-size: 1.125rem;
+}
+
+.roleplay-setup-participant-id {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+  color: #555;
+}
+
+.roleplay-setup-progress {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.roleplay-setup-progress-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #888;
+  font-size: 1.25rem;
+}
+
+.roleplay-setup-progress-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  border: 1px solid #ccc;
+  font-size: 1.25rem;
+  font-weight: 600;
+  background: #fff;
+}
+
+.roleplay-setup-progress-label {
+  font-size: 1.25rem;
+}
+
+.roleplay-setup-progress-item-current {
+  color: #111;
+}
+
+.roleplay-setup-progress-item-current .roleplay-setup-progress-number {
+  border-color: #000;
+  background: #000;
+  color: #fff;
+}
+
+.roleplay-setup-progress-item-done {
+  color: #333;
+}
+
+.roleplay-setup-progress-item-done .roleplay-setup-progress-number {
+  border-color: #000;
+  background: #f3f3f3;
+  color: #000;
+}
+
+.roleplay-setup-step-count {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  color: #666;
+}
+
+.roleplay-setup-panel {
+  padding: 1.25rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  margin-bottom: 1.25rem;
+  min-height: 12rem;
+}
+
+.roleplay-setup-panel h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.5rem;
+}
+
+.roleplay-setup-panel .scenario-text {
+  font-size: 1.2rem;
+}
+
+.roleplay-setup-goals {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 1.2rem;
+  line-height: 1.65;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.roleplay-setup-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.roleplay-setup-button {
+  padding: 0.65rem 1.4rem;
+  border-radius: 0.25rem;
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.roleplay-setup-button.primary {
+  background: #000;
+  color: #fff;
+  border: none;
+}
+
+.roleplay-setup-button.secondary {
+  background: #fff;
+  color: #111;
+  border: 1px solid #ccc;
+}
+
+.roleplay-setup-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

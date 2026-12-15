@@ -28,13 +28,9 @@ export default function CSRFailures({ failureMode, setFailureMode }) {
   if (!modules) return <p>Loading failure modes…</p>;
 
   const { failure, recovery } = modules;
-  const recoveryApplies = recovery.appliesTo.includes(failureMode.failure);
-  const pairedFailures = recovery.appliesTo
-    .map(
-      (key) =>
-        failure.options.find((option) => option.key === key)?.label ?? key,
-    )
-    .join(" or ");
+  const recoveryApplies =
+    failureMode.failure !== null &&
+    recovery.appliesTo.includes(failureMode.failure);
 
   return (
     <div className="csr-failures">

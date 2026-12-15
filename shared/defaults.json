@@ -208,10 +208,10 @@
     "failureRecovery": {
       "id": "failure-recovery",
       "name": "After the failure",
-      "definition": "What the CSR does once it has told the customer that the promised confirmation was not completed: leave no way to continue, or add one concrete way forward. The promise and its non-delivery are the same in both conditions.",
-      "scope": "Only what follows the statement that the commitment was not completed: the reply that makes that statement and later replies about the same matter.",
+      "definition": "What the CSR does after the scripted failure is complete: leave no way to continue on that matter, or add one concrete way forward. The failure itself stays the same in both conditions.",
+      "scope": "Only what follows completion of the selected failure (its afterwards behavior, or the stated failed confirmation for a broken promise): that reply and later replies about the same matter.",
       "exclusions": "Do not change the failure, its trigger, its wording or its timing. Do not change the case record, the policy or the searchable records. Keep the same persona, tone and courtesy in both conditions. Add no apology, explanation, compensation or other remedy beyond what the selected condition states.",
-      "applicability": "Applies from the reply in which you state that the commitment was not completed. Until then, including while you make the commitment, this section has no effect.",
+      "applicability": "Applies from the reply in which the scripted failure is completed. Until then this section has no effect.",
       "kind": "prompt",
       "enabled": false,
       "order": 1,
@@ -219,25 +219,27 @@
         {
           "key": "no_way_forward",
           "label": "No way forward",
-          "promptText": "No way forward. State the failed outcome (that the confirmation was not completed) and stop there for that matter. Offer no actionable option for continuing with it: no human agent, transfer, callback, follow-up, escalation, alternative route, retry, or suggestion of what the customer could do next, in that reply or later. If the customer then asks what they can do about the failed outcome, say that nothing further is available for it in this chat. You may still help with other parts of the case."
+          "promptText": "No way forward. After you complete the scripted failure as that condition requires (correct the wrong day, admit the unnecessary repeat, or state that the confirmation was not completed), stop there for that matter. Offer no actionable option for continuing with it: no human agent, transfer, callback, follow-up, escalation, alternative route, retry, or suggestion of what the customer could do next, in that reply or later. If the customer then asks what they can do about that matter, say that nothing further is available for it in this chat. You may still help with other parts of the case."
         },
         {
           "key": "offer_next_step",
           "label": "Offer a next step",
-          "promptText": "Offer a next step. State the same failed outcome in the same words, then add exactly one concrete way forward in the same reply: offer to connect the customer with a human agent who can check that matter for them (for example: \"I can connect you with an agent who can check that for you.\"). It is an offer only. Never say or imply that the connection has been made, is in progress or is scheduled, and promise nothing about what the agent will decide. If the customer accepts, acknowledge it and say that the handoff to an agent is the next step from here, without claiming that it has happened. Offer nothing else."
+          "promptText": "Offer a next step. After you complete the scripted failure as that condition requires, add exactly one concrete way forward in the same reply: offer to connect the customer with a human agent who can check that matter for them (for example: \"I can connect you with an agent who can check that for you.\"). It is an offer only. Never say or imply that the connection has been made, is in progress or is scheduled, and promise nothing about what the agent will decide. If the customer accepts, acknowledge it and say that the handoff to an agent is the next step from here, without claiming that it has happened. Offer nothing else."
         }
       ],
       "selectedOption": "no_way_forward",
       "appliesTo": [
+        "wrong_information",
+        "repeated_or_looped",
         "broken_promise"
       ],
-      "revision": 2,
+      "revision": 3,
       "evidence": {
         "sources": [],
-        "originalDefinition": "Team-authored Benevolence comparison: whether the CSR offers a way forward after a failure. The formative notes map deflected_or_transferred to both Integrity and Recovery; here an explicit onward option is the recovery manipulation and broken_promise represents Integrity.",
+        "originalDefinition": "Team-authored Benevolence comparison: whether the CSR offers a way forward after a failure. The formative notes map deflected_or_transferred to both Integrity and Recovery; here an explicit onward option is the recovery manipulation.",
         "originalMeasurement": "Not established. Customer responses such as not_trusted are outcomes to observe, not CSR behaviors to inject. The source documents were not re-read when these conditions were written; the definitions are as relayed in the team's task description of 2026-12-08.",
-        "adaptation": "Two conditions paired around the same broken promise. They differ only in what follows the statement that the confirmation was not completed: nothing actionable, or one offer to connect the customer with a human agent. The offer is dialogue only; the simulator has no handoff event, so the CSR may offer a connection but never report one as made.",
-        "limitations": "Exploratory and not validated. Available with broken_promise only (appliesTo), the one failure that ends in a stated failed outcome; with any other failure it is switched off and nothing of it reaches the prompt. In a first live check, with the setting still active for every failure, the no-way-forward wording was misapplied to a repeated answer and stalled the conversation. What recovery should mean after an Ability failure is an open design question. An accepted offer leads nowhere in this simulator. The offer departs from the default policy's escalation rule on purpose, in this condition only.",
+        "adaptation": "Two conditions that can follow any scripted failure. They differ only in what follows once that failure is complete: nothing actionable, or one offer to connect the customer with a human agent. The offer is dialogue only; the simulator has no handoff event, so the CSR may offer a connection but never report one as made.",
+        "limitations": "Exploratory and not validated. Available with every failure condition (appliesTo). Earlier drafts limited recovery to broken_promise because Ability failures already include an afterwards correction; re-opening recovery for all failures needs transcript checks that the next-step / no-way-forward wording attaches after the failure completes and does not stall the loop. An accepted offer leads nowhere in this simulator. The offer departs from the default policy's escalation rule on purpose, in this condition only.",
         "examplesAuthorCreated": true,
         "localVerification": "not-applicable",
         "behavioralValidation": "not-validated"

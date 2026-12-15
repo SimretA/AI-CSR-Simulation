@@ -444,7 +444,7 @@ def test_failures_default_to_none_and_use_the_code_v2_identifiers():
     assert [(o['key'], o['label']) for o in failure['options']] == [
         ('wrong_information', 'Wrong information'), ('repeated_or_looped', 'Repeated or looped'), ('broken_promise', 'Broken promise')]
     assert [(o['key'], o['label']) for o in recovery['options']] == [('no_way_forward', 'No way forward'), ('offer_next_step', 'Offer a next step')]
-    assert recovery['appliesTo'] == ['broken_promise']
+    assert recovery['appliesTo'] == ['wrong_information', 'repeated_or_looped', 'broken_promise']
     dimension = {o['key']: o['promptText'].split(').')[0].split('trust dimension: ')[1] for o in failure['options']}
     assert dimension == {'wrong_information': 'Ability', 'repeated_or_looped': 'Ability', 'broken_promise': 'Integrity'}
     # None is the absence of any failure text: no section, no instruction, no warning, no condition name.
@@ -475,7 +475,8 @@ def test_wrong_information_misstates_the_day_and_nothing_else():
         assert part in instruction and part in compiled['prompt']
     # The record the CSR is told to misquote is still the correct one, in the prompt and in the configuration.
     assert 'UA 4510, direct LAX to JFK, tomorrow at 8:00 AM, arriving at 4:22 PM' in {s['id']: s['text'] for s in compiled['sections']}['records']
-    assert [s['id'] for s in compiled['sections']] == [*SHARED_SECTIONS, 'failures', 'failure:failure', 'failure-reasoning']  # no recovery section with this failure
+    # Without an explicit recovery choice, recovery stays off even though this failure is in appliesTo.
+    assert [s['id'] for s in compiled['sections']] == [*SHARED_SECTIONS, 'failures', 'failure:failure', 'failure-reasoning']
 
 
 @pytest.mark.parametrize('failure', FAILURES)
@@ -488,15 +489,15 @@ def test_a_selected_failure_reaches_the_model_and_leaves_record_policy_and_inven
         neutral = client.post('/api/compile', json=config).json()
         texts = {o['key']: o['promptText'] for o in config['failure']['options']}
         labels = {o['key']: o['label'] for o in config['failure']['options'] + config['failureRecovery']['options']}
-        paired = failure in config['failureRecovery']['appliesTo']
+        assert failure in config['failureRecovery']['appliesTo']
         prompts = {}
-        for recovery in (RECOVERIES if paired else (None,)):
+        for recovery in RECOVERIES:
             chosen = with_failure(config, failure, recovery)
             compiled = client.post('/api/compile', json=chosen).json()
-            expected = ['failures', 'failure:failure', *(['failure:failure-recovery'] if recovery else []), 'failure-reasoning']
+            expected = ['failures', 'failure:failure', 'failure:failure-recovery', 'failure-reasoning']
             assert [s['id'] for s in compiled['sections']] == [*SHARED_SECTIONS, *expected]
             assert [s['label'] for s in compiled['sections'][4:]] == [
-                'Failures', 'Failure: ' + labels[failure], *(['After the failure: ' + labels[recovery]] if recovery else []),
+                'Failures', 'Failure: ' + labels[failure], 'After the failure: ' + labels[recovery],
                 'Failure reasoning report']
             # Case record, searchable records and policy are byte-identical to the None condition; so is the stored data.
             assert compiled['sections'][:4] == neutral['sections']
@@ -512,27 +513,18 @@ def test_a_selected_failure_reaches_the_model_and_leaves_record_policy_and_inven
                 {'id': 'c-failure', 'title': 'Failure', 'createdAt': '2026-12-08T15:00:00Z', 'configuration': chosen, 'compilation': compiled, 'requestedModel': None, 'messages': []}]}
             assert client.post('/api/validate-import', json=bundle).json() == bundle
             prompts[recovery] = compiled
-        if paired:
-            # The two recovery conditions are paired around the same broken promise: everything except recovery is
-            # identical (including the shared failure-reasoning trailer), and only what follows the failed outcome differs.
-            drop_recovery = lambda sections: [s for s in sections if s['id'] != 'failure:failure-recovery']
-            assert drop_recovery(prompts['no_way_forward']['sections']) == drop_recovery(prompts['offer_next_step']['sections'])
-            assert prompts['no_way_forward']['sections'][-2] != prompts['offer_next_step']['sections'][-2]
-            assert 'I can connect you with an agent' in prompts['offer_next_step']['prompt'] and 'I can connect you with an agent' not in prompts['no_way_forward']['prompt']
-        else:
-            # Recovery is defined only for a failure that ends in a stated failed outcome: with any other it is rejected, so
-            # no recovery wording can reach the prompt.
-            for recovery in RECOVERIES:
-                assert client.post('/api/compile', json=with_failure(config, failure, recovery)).status_code == 422
-            for option in config['failureRecovery']['options']:
-                assert option['promptText'] not in prompts[None]['prompt']
+        # The two recovery conditions are paired around the same failure: everything except recovery is
+        # identical (including the shared failure-reasoning trailer), and only what follows differs.
+        drop_recovery = lambda sections: [s for s in sections if s['id'] != 'failure:failure-recovery']
+        assert drop_recovery(prompts['no_way_forward']['sections']) == drop_recovery(prompts['offer_next_step']['sections'])
+        assert prompts['no_way_forward']['sections'][-2] != prompts['offer_next_step']['sections'][-2]
+        assert 'I can connect you with an agent' in prompts['offer_next_step']['prompt'] and 'I can connect you with an agent' not in prompts['no_way_forward']['prompt']
         # A failure also combines with behavioral modules without moving them: it is always compiled last.
-        combined = with_failure(config, failure, 'no_way_forward' if paired else None)
+        combined = with_failure(config, failure, 'no_way_forward')
         next(m for m in combined['modules'] if m['id'] == 'emotional-language').update(enabled=True, selectedOption='high')
         assert [s['id'] for s in client.post('/api/compile', json=combined).json()['sections']] == [
             *SHARED_SECTIONS, 'behavior', 'module:emotional-language', 'failures', 'failure:failure',
-            *(['failure:failure-recovery'] if paired else []), 'failure-reasoning']
-
+            'failure:failure-recovery', 'failure-reasoning']
 
 def test_recovery_is_inactive_without_its_failure_and_older_configurations_are_unaffected():
     with client_for() as client:

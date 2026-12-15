@@ -6,6 +6,7 @@ import type { Scenario } from "./types";
 
 import "./App.style.css";
 import ParticipantIntake from "./components/ParticipantIntake.component";
+import RoleplaySetup from "./components/RoleplaySetup.component";
 import MainInterface from "./components/MainInterface.component";
 import SetupCSR from "./components/SetupCSR.component";
 
@@ -72,8 +73,18 @@ export default function App() {
                   const { participantId: id, failureMode: mode } = payload;
                   setParticipantId(id);
                   setFailureMode(mode);
-                  navigate("/chat");
+                  navigate("/roleplay");
                 }}
+              />
+            }
+          />
+          <Route
+            path="/roleplay"
+            element={
+              <RoleplaySetup
+                scenario={selectedScenario}
+                participantId={participantId}
+                onContinue={() => navigate("/chat")}
               />
             }
           />

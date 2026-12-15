@@ -22,7 +22,7 @@ export function StackPanel({draft,defaults,onChange,onStandardize,busy=false}:Pr
  const setScenario=(patch:Partial<Scenario>)=>onChange({scenario:{...scenario,...patch}});
  const hidden=hiddenSettings(draft,defaults.configuration);
  const failures=failureSettings(draft,defaults.configuration);
- // The recovery comparison belongs to the failures it names (Broken promise in the defaults); with any other it is shown switched off.
+ // The recovery comparison belongs to the failures it names (every failure in the defaults); with None it stays switched off.
  const paired=failures?(failures.recovery.appliesTo??[]).map(key=>failures.failure.options.find(option=>option.key===key)?.label??key).join(' or '):'';
  const recoveryOn=failures?recoveryApplies(failures.failure,failures.recovery):false;
  return <section className="panel stack-panel" aria-labelledby="stack-heading">
@@ -60,7 +60,7 @@ export function StackPanel({draft,defaults,onChange,onStandardize,busy=false}:Pr
      <ModuleEditor module={failures.failure} offLabel="None" onChange={failure=>onChange(failurePatch(failure,failures.recovery))}/>
      <ModuleEditor module={failures.recovery} linked unavailable={recoveryOn?undefined:'Only with '+paired} onChange={changed=>onChange({failure:failures.failure,failureRecovery:{...failures.recovery,...changed}})}/>
     </div>
-    <p className="help">After the failure is the recovery comparison for {paired}: the same failed outcome, with or without one way forward. It is switched off for None and for every other failure.</p>
+    <p className="help">After the failure is the recovery comparison for {paired}: once that failure is complete, either no way forward or one concrete next step. It is switched off only when Failure is None.</p>
    </section>}
   </div>
   <div className="draft-footnote">Used for the next conversation</div>

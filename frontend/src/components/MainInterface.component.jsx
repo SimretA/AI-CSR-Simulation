@@ -3,6 +3,7 @@ import { api } from "../api";
 import { SplitDivider, useStackWidth } from "../SplitDivider";
 import Chat from "./Chat.component";
 import ReasoningTerminal from "./ReasoningTerminal.component";
+import ScenarioText from "./ScenarioText.component";
 import "./MainInterface.style.css";
 
 const findOption = (module, key) =>
@@ -71,47 +72,33 @@ export default function MainInterface({
         )}
         <section className="main-interface-subsection">
           <h2>Scenario{scenario ? `: ${scenario.name}` : ""}</h2>
-          <p style={{ whiteSpace: "pre-wrap" }}>
-            {scenario?.customerBrief ?? "No scenario selected."}
-          </p>
+          <ScenarioText
+            text={scenario?.customerBrief ?? "No scenario selected."}
+          />
         </section>
-
-        {scenario?.customerBooking?.trim() && (
-          <section className="main-interface-subsection">
-            <h2>Your booking</h2>
-            <p style={{ whiteSpace: "pre-wrap" }}>{scenario.customerBooking}</p>
-          </section>
-        )}
 
         {scenario?.privateCustomerBackground?.trim() && (
           <section className="main-interface-subsection">
             <h2>Your situation</h2>
-            <p style={{ whiteSpace: "pre-wrap" }}>
-              {scenario.privateCustomerBackground}
-            </p>
+            <ScenarioText text={scenario.privateCustomerBackground} />
+          </section>
+        )}
+
+        {scenario?.customerBooking?.trim() && (
+          <section className="main-interface-subsection">
+            <h2>Your booking</h2>
+            <ScenarioText text={scenario.customerBooking} />
           </section>
         )}
 
         <section className="main-interface-subsection">
           <h2>Your goals</h2>
           <ul className="main-interface-goals">
-            <li>
-              Explain your problem to the customer service representative in
-              your own words.
-            </li>
-            <li>Find out what actually happened with your case and why.</li>
-            <li>
-              Ask about the options available to you, and ask follow-up
-              questions until you understand them.
-            </li>
-            <li>
-              Agree to a solution that works for you, or decline the ones that
-              don't.
-            </li>
-            <li>
-              End the conversation once your case is resolved or you feel
-              nothing more can be done.
-            </li>
+            <li>Explain the problem in your own words.</li>
+            <li>Find out what happened and why.</li>
+            <li>Ask about options until you understand them.</li>
+            <li>Accept a fix that works for you or refuse ones that don’t.</li>
+            <li>End when the case is resolved or nothing more can be done.</li>
           </ul>
         </section>
 
@@ -156,7 +143,10 @@ export default function MainInterface({
           />
         </div>
         <div className="main-interface-reasoning">
-          <ReasoningTerminal lines={reasoningLines} waiting={reasoningWaiting} />
+          <ReasoningTerminal
+            lines={reasoningLines}
+            waiting={reasoningWaiting}
+          />
         </div>
       </div>
     </section>

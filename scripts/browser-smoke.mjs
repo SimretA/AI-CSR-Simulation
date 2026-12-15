@@ -379,8 +379,8 @@ try {
   expect(await failureChoice.locator('option').evaluateAll(options => options.map(option => [option.value, option.textContent]))).toEqual([['', 'None'], ['wrong_information', 'Wrong information'], ['repeated_or_looped', 'Repeated or looped'], ['broken_promise', 'Broken promise']]);
   await expect(failureChoice).toHaveValue('');
   await expect(failureArea.getByRole('checkbox')).toHaveCount(0);
-  await expect(failureArea).toContainText('After the failure is the recovery comparison for Broken promise');
-  const recoveryUnavailable = async () => { await expect(recoveryChoice).toBeDisabled(); expect(await recoveryChoice.locator('option').allTextContents()).toEqual(['Only with Broken promise']); };
+  await expect(failureArea).toContainText('After the failure is the recovery comparison for Wrong information or Repeated or looped or Broken promise');
+  const recoveryUnavailable = async () => { await expect(recoveryChoice).toBeDisabled(); expect(await recoveryChoice.locator('option').allTextContents()).toEqual(['Only with Wrong information or Repeated or looped or Broken promise']); };
   await recoveryUnavailable();
   const compiledNow = async tab => {
     await failurePage.getByRole('button', { name: 'View Prompt', exact: true }).click();
@@ -392,7 +392,7 @@ try {
   };
   const sharedSections = ['Role and Instruction Priority', 'CSR Case Record: Flight cancellation', 'Searchable Records', 'CSR Policy'];
   const failureLabels = { wrong_information: 'Wrong information', repeated_or_looped: 'Repeated or looped', broken_promise: 'Broken promise', no_way_forward: 'No way forward', offer_next_step: 'Offer a next step' };
-  const failureConditions = [[null, null], ['wrong_information', null], ['repeated_or_looped', null], ['broken_promise', 'no_way_forward'], ['broken_promise', 'offer_next_step']];
+  const failureConditions = [[null, null], ['wrong_information', 'no_way_forward'], ['repeated_or_looped', 'offer_next_step'], ['broken_promise', 'no_way_forward'], ['broken_promise', 'offer_next_step']];
   for (const [failure, recovery] of failureConditions) {
     await failureChoice.selectOption(failure ?? '');
     if (recovery) { await expect(recoveryChoice).toBeEnabled(); await recoveryChoice.selectOption(recovery); } else await recoveryUnavailable();

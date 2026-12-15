@@ -129,8 +129,8 @@ class Scenario(StrictModel):
 
 
 class FailureRecovery(Module):
-    """What the CSR does after a scripted failure, in the module format. It is defined only for failures that end in a
-    stated failed outcome, so it names the failure conditions (option keys of Configuration.failure) it applies to."""
+    """What the CSR does after a scripted failure, in the module format. appliesTo names the failure conditions
+    (option keys of Configuration.failure) it can follow."""
     appliesTo: Annotated[list[Identifier], Field(min_length=1, max_length=100)]
 
 
